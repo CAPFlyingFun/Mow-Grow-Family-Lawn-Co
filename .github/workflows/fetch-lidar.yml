@@ -1,0 +1,53 @@
+# Fetches NOAA's 1 m lidar of Kaua'i and turns it into heightmap tiles (tools/lidar/fetch_lidar.py).
+# GitHub's servers can reach NOAA's public storage; Claude's workspace can't, so this runs here.
+#
+# Runs when tools/lidar/request.json changes on the Claude-Work branch, or by hand:
+# Actions tab -> "Fetch lidar terrain" -> Run workflow (pick a mode).
+# The results are committed back to the branch it ran on.
+name: Fetch lidar terrain
+
+on:
+  push:
+    branches: [Claude-Work]
+    paths: ['tools/lidar/request.json', 'tools/lidar/fetch_lidar.py']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'list = only report what is in NOAA''s folder; fetch = make the tiles'
+        required: true
+        default: 'fetch'
+        type: choice
+        options: [list, fetch]
+
+concurrency:
+  group: fetch-lidar
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install rasterio (comes with GDAL inside it), numpy, Pillow
+        run: pip install rasterio numpy pillow
+      - name: Fetch and convert
+        env:
+          MODE: ${{ inputs.mode }}
+        run: python tools/lidar/fetch_lidar.py
+      - name: Commit the results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/lidar/report.md public/terrain || true
+          if git diff --cached --quiet; then
+            echo "Nothing new to commit."
+          else
+            git commit -m "Lidar: 1 m terrain tiles from NOAA (${{ inputs.mode || 'fetch' }})"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

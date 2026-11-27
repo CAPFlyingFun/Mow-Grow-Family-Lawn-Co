@@ -1,0 +1,8 @@
+{
+  "_what": "Which part of Kaua'i to fetch at 1 m. Edit this file and push it to the Claude-Work branch to run the lidar workflow again (or run it by hand from the Actions tab).",
+  "mode": "fetch",
+  "area": "wailua",
+  "_box": "World metres, the same world as GDM's island: (0,0) = the island grid's centre, +x east, +z south, 56 km across. Lined up with the 64 x 64 grid (875 m tiles, the grid starts at -28000).",
+  "box": { "x0": 20125, "x1": 23625, "z0": -1750, "z1": 1750 },
+  "tile_m": 875
+}
