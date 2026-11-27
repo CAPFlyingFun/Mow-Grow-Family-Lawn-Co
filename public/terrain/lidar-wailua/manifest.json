@@ -1,0 +1,171 @@
+{
+ "source": "NOAA 2013 USACE NCMP Topobathy Lidar DEM (LMSL): Kauai, HI (dataset 9335), bare earth, 1 m",
+ "bucket": "s3://noaa-nos-coastal-lidar-pds/dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/",
+ "vertical": "metres above Local Mean Sea Level",
+ "encoding": "terrarium RGB: elev_m = R*256 + G + B/256 - 32768 (0 where coverage.png is black)",
+ "world": {
+  "box": {
+   "x0": 20125,
+   "x1": 23625,
+   "z0": -1750,
+   "z1": 1750
+  },
+  "origin": "GDM island grid centre, +x east, +z south",
+  "metres_per_pixel": 1.0
+ },
+ "lonlat": {
+  "west": -159.3449384375,
+  "east": -159.3110146875,
+  "south": 22.03922,
+  "north": 22.070780000000003
+ },
+ "tile_m": 875.0,
+ "tile_pixels": 876,
+ "coverage_percent": 65.1,
+ "tiles": [
+  {
+   "file": "tiles/c55_r30.png",
+   "col": 55,
+   "row": 30,
+   "x0": 20125,
+   "z0": -1750,
+   "covered": 5.9
+  },
+  {
+   "file": "tiles/c56_r30.png",
+   "col": 56,
+   "row": 30,
+   "x0": 21000,
+   "z0": -1750,
+   "covered": 10.6
+  },
+  {
+   "file": "tiles/c57_r30.png",
+   "col": 57,
+   "row": 30,
+   "x0": 21875,
+   "z0": -1750,
+   "covered": 57.1
+  },
+  {
+   "file": "tiles/c58_r30.png",
+   "col": 58,
+   "row": 30,
+   "x0": 22750,
+   "z0": -1750,
+   "covered": 99.0
+  },
+  {
+   "file": "tiles/c55_r31.png",
+   "col": 55,
+   "row": 31,
+   "x0": 20125,
+   "z0": -875,
+   "covered": 13.5
+  },
+  {
+   "file": "tiles/c56_r31.png",
+   "col": 56,
+   "row": 31,
+   "x0": 21000,
+   "z0": -875,
+   "covered": 80.6
+  },
+  {
+   "file": "tiles/c57_r31.png",
+   "col": 57,
+   "row": 31,
+   "x0": 21875,
+   "z0": -875,
+   "covered": 99.2
+  },
+  {
+   "file": "tiles/c58_r31.png",
+   "col": 58,
+   "row": 31,
+   "x0": 22750,
+   "z0": -875,
+   "covered": 97.6
+  },
+  {
+   "file": "tiles/c55_r32.png",
+   "col": 55,
+   "row": 32,
+   "x0": 20125,
+   "z0": 0,
+   "covered": 43.7
+  },
+  {
+   "file": "tiles/c56_r32.png",
+   "col": 56,
+   "row": 32,
+   "x0": 21000,
+   "z0": 0,
+   "covered": 75.8
+  },
+  {
+   "file": "tiles/c57_r32.png",
+   "col": 57,
+   "row": 32,
+   "x0": 21875,
+   "z0": 0,
+   "covered": 99.1
+  },
+  {
+   "file": "tiles/c58_r32.png",
+   "col": 58,
+   "row": 32,
+   "x0": 22750,
+   "z0": 0,
+   "covered": 94.7
+  },
+  {
+   "file": "tiles/c55_r33.png",
+   "col": 55,
+   "row": 33,
+   "x0": 20125,
+   "z0": 875,
+   "covered": 48.8
+  },
+  {
+   "file": "tiles/c56_r33.png",
+   "col": 56,
+   "row": 33,
+   "x0": 21000,
+   "z0": 875,
+   "covered": 76.7
+  },
+  {
+   "file": "tiles/c57_r33.png",
+   "col": 57,
+   "row": 33,
+   "x0": 21875,
+   "z0": 875,
+   "covered": 99.2
+  },
+  {
+   "file": "tiles/c58_r33.png",
+   "col": 58,
+   "row": 33,
+   "x0": 22750,
+   "z0": 875,
+   "covered": 40.3
+  }
+ ],
+ "from_tiles": [
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6437_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6438_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6537_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6538_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6539_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6540_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6637_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6638_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6639_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6640_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6737_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6738_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6739_BareEarth_1mGrid.tif",
+  "dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/2013_NCMP_HI_Kauai_4QDK6740_BareEarth_1mGrid.tif"
+ ]
+}
