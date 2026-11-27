@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "look": "mark",
+  "bakedAt": "2026-11-27T20:25:20.041Z",
+  "builderVersion": "0.9.76",
+  "belly": 50,
+  "vertexCount": 123023,
+  "barefootHeightMetres": 1.7919608595324208,
+  "navel": 15,
+  "motion": {
+    "walkBob": 75,
+    "walkSway": 135,
+    "breastBounce": 85
+  },
+  "weeks": 26.26794868887594,
+  "normalScale": [
+    1,
+    -1
+  ],
+  "hair": {
+    "style": "side-part",
+    "colour": "#1c1b1d",
+    "length": 1
+  },
+  "body": "male-base",
+  "files": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "surface": "surface.webp",
+    "shape": "shape.bin",
+    "pieces": "pieces.bin"
+  },
+  "facts": {
+    "drawnInTheRoom": [
+      "Mesh_0 | Material_0 | 221817 triangles | HER SKIN | skinned, 123023 points, attrs position/normal/uv/skinIndex/skinWeight/jiggle/babyPush/_cloth_cover/fabricPaint/fabricRest/fabricRestNormal/fabricAux/fabricSlip/fabricDetail/fabricDetailN/fabricRegionTint, 2 shapes, map yes, vertexColors false, colour #ffffff, rough 1, side 2, patched true",
+      "finger-fills | finger-fills | 5137 triangles | skinned, 2797 points, attrs position/normal/color/skinIndex/skinWeight, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.4, side 2, patched false",
+      "sneakerL | MeshStandardMaterial | 16942 triangles | skinned, 9202 points, attrs position/uv/color/skinIndex/skinWeight/normal, 0 shapes, map yes, vertexColors true, colour #ffffff, rough 0.85, side 2, patched false",
+      "sneakerR | MeshStandardMaterial | 16942 triangles | skinned, 9202 points, attrs position/uv/color/skinIndex/skinWeight/normal, 0 shapes, map yes, vertexColors true, colour #ffffff, rough 0.85, side 2, patched false",
+      "sarahHair | sarahHair | 25648 triangles | skinned, 14711 points, attrs position/normal/uv/color/skinIndex/skinWeight, 1 shapes, map yes, vertexColors true, colour #ffffff, rough 0.62, side 2, patched true"
+    ],
+    "extraPieces": [
+      "sneakerL-pictured: 5108 points, 9660 triangles, picture sneaker.webp",
+      "sneakerL-plain: 4090 points, 7280 triangles",
+      "sneakerR-pictured: 5108 points, 9660 triangles, picture sneaker.webp",
+      "sneakerR-plain: 4090 points, 7280 triangles"
+    ],
+    "lowestPointOverTheFloorMetres": 0.0019341622457209873,
+    "solesOverTheFloorMetres": 0.01857692546854438,
+    "crownOverTheFloorMetres": 1.8105377850009654,
+    "pointsTheBuilderMoved": 102208,
+    "movedMostGeometryUnits": 0.03745875338917816,
+    "pointsWithChangedBones": 3791,
+    "restSkinSpread": 0.14023333102352706,
+    "captureMissing": {
+      "position": 0,
+      "normal": 0
+    },
+    "faceSlidersPastTheirEnds": {
+      "sliders": {},
+      "points": 0,
+      "mostMm": 0
+    },
+    "upperLidsAsBaked": 0,
+    "liveBandPoints": 0,
+    "liveWaistPoints": 0,
+    "albedoCoveredTexels": 7837332,
+    "textureIslands": 330,
+    "islandsShrunkTo": 0.8254819869995118
+  }
+}

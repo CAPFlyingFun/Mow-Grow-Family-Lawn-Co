@@ -1,0 +1,23 @@
+{
+ "about": "The Character Builder files the Smiths load, copied unchanged from GDM Char_B/public (builder 0e66b62, v0.9.76). Found by loading both in the game and listing every file asked for under charb/. If the game asks for a file not here, add it.",
+ "files": [
+  "fabrics/athletic-plain.jpg",
+  "fabrics/jersey-plain.jpg",
+  "models/hair/braid-light.glb",
+  "models/hair/braid.glb",
+  "models/hair/male/side-part-light.glb",
+  "models/hair/male/side-part.glb",
+  "models/male-base.glb",
+  "models/sarah-baby-straight.glb",
+  "models/sarah-baby.glb",
+  "models/sarah-v2-body-light.bin",
+  "models/sarah-v2-body-milk.bin",
+  "models/sarah-v2-body-slim.glb",
+  "models/sarah-v2-body-womb.bin",
+  "models/sarah-v2-body-zero.bin",
+  "models/skins/sarah-v2-skin-even-2048.webp",
+  "models/skins/sarah-v2-skin-height-2048.png",
+  "models/skins/sarah-v2-skin-rough-2048.webp",
+  "models/skins/skin-detail-1024.png"
+ ]
+}

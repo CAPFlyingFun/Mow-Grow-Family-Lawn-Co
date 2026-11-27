@@ -1,0 +1,363 @@
+{
+ "mark": {
+  "name": "Mark Smith",
+  "body": {
+   "model": "male-base",
+   "bump": 50,
+   "shape": "{\"version\":1,\"shape\":{\"bellyTilt\":17,\"bellyHeight\":-0.5,\"bellyWidth\":4,\"bellyDepth\":1,\"bellyUpper\":-3,\"navel\":15,\"navelAfter\":0,\"babyWeight\":6,\"bellyFirmness\":38,\"bellyBounce\":120,\"babyFloat\":130,\"babyKicks\":90,\"breastSize\":14,\"breastWidth\":-2,\"breastHeight\":-7,\"breastDepth\":4,\"breastSpacing\":-0.5,\"breastPosition\":1,\"breastDroop\":4,\"breastUpper\":-6,\"breastLower\":4,\"milk\":28,\"milkBalance\":-8,\"breastFirmness\":31,\"breastBounce\":85,\"walkBob\":75,\"walkSway\":135,\"walkLean\":135,\"height\":10,\"upperArm\":-2,\"forearm\":-1.5,\"shoulders\":-1,\"waist\":5,\"hips\":-5,\"legGap\":1,\"head\":-3,\"hands\":-4}}",
+   "refine": false,
+   "random": {
+    "rules": {},
+    "groups": []
+   },
+   "pregnancy": {
+    "pregnant": true,
+    "week": null,
+    "weekAtBump": null,
+    "firstWeekBump": 0,
+    "deliveryBump": 130,
+    "deliveryWeek": 40,
+    "afterBump": 20,
+    "births": null
+   },
+   "head": {
+    "hair": {
+     "style": "side-part",
+     "length": 1,
+     "colour": "#1c1b1d"
+    },
+    "eyes": {
+     "colour": "#4f6f94"
+    },
+    "brows": {
+     "colour": null,
+     "amount": 1
+    },
+    "lips": {
+     "colour": null,
+     "amount": 0.53
+    },
+    "lashes": 1,
+    "face": {}
+   },
+   "lungs": {
+    "totalL": 6,
+    "vitalL": 4.7,
+    "tidalL": 0.5,
+    "perMinute": 14,
+    "tidalOfVital": 0.55,
+    "mostLPerMin": 120,
+    "mostPerMinute": 50
+   },
+   "heart": {
+    "restPerMinute": 65,
+    "peakAt": 208,
+    "peakPerYear": 0.7
+   }
+  },
+  "clothes": {
+   "outfit": "his tee + athletic shorts",
+   "shirtLength": 0,
+   "layers": [
+    {
+     "choice": {
+      "fabric": {
+       "family": "athletic",
+       "colour": 14
+      },
+      "match": true,
+      "trim": null,
+      "stitch": 1,
+      "opacity": null
+     },
+     "detail": {
+      "mode": "auto",
+      "material": null,
+      "override": {
+       "nipple": 0.45,
+       "navel": 0.8
+      }
+     },
+     "template": {
+      "id": "shortsMale",
+      "params": {
+       "riseFront": 0.1,
+       "riseSide": 0.14,
+       "riseBack": 0.18,
+       "riseFrontWidth": 1,
+       "legStart": 0,
+       "legEnd": 0.32,
+       "feet": false,
+       "hemFront": null,
+       "hemBack": null,
+       "neckFront": null,
+       "neckBack": null,
+       "sleeve": -1,
+       "topFront": null,
+       "topBack": null,
+       "topSide": null,
+       "strap": 0,
+       "strapIn": 0,
+       "armhole": null,
+       "neckStyle": "crew",
+       "legCut": null,
+       "length": null,
+       "lowBand": {
+        "waist": 0.035,
+        "leg": 0.015
+       }
+      }
+     },
+     "mask": ""
+    },
+    {
+     "choice": {
+      "fabric": {
+       "family": "athletic",
+       "colour": 10
+      },
+      "match": true,
+      "trim": null,
+      "stitch": 1,
+      "opacity": null
+     },
+     "detail": {
+      "mode": "auto",
+      "material": null,
+      "override": {
+       "nipple": 0.45,
+       "navel": 0.8
+      }
+     },
+     "template": {
+      "id": "teeShort",
+      "params": {
+       "riseFront": null,
+       "riseSide": null,
+       "riseBack": null,
+       "riseFrontWidth": 1,
+       "legStart": 0,
+       "legEnd": 0,
+       "feet": false,
+       "hemFront": -0.1,
+       "hemBack": -0.1,
+       "neckFront": 0.84,
+       "neckBack": 0.97,
+       "sleeve": 0.36,
+       "topFront": null,
+       "topBack": null,
+       "topSide": null,
+       "strap": 0,
+       "strapIn": 0,
+       "armhole": null,
+       "neckStyle": "crew",
+       "legCut": null,
+       "length": 0
+      }
+     },
+     "mask": ""
+    },
+    null,
+    null,
+    null,
+    null
+   ],
+   "garments": {},
+   "detail": {
+    "nipple": null,
+    "navel": null
+   },
+   "shoes": "sneakers"
+  }
+ },
+ "kimberly": {
+  "name": "Kimberly Smith",
+  "body": {
+   "model": "v2-body",
+   "bump": 0,
+   "shape": "{\"version\":1,\"shape\":{\"navel\":22,\"babyWeight\":100,\"babyFloat\":110,\"babyKicks\":130,\"breastSize\":75,\"breastSpacing\":0.5,\"milk\":0,\"breastFirmness\":40,\"breastBounce\":200}}",
+   "refine": false,
+   "random": {
+    "rules": {},
+    "groups": []
+   },
+   "pregnancy": {
+    "pregnant": true,
+    "week": null,
+    "weekAtBump": null,
+    "firstWeekBump": 0,
+    "deliveryBump": 130,
+    "deliveryWeek": 40,
+    "afterBump": 20,
+    "births": null
+   },
+   "head": {
+    "hair": {
+     "style": "braid",
+     "length": 1,
+     "colour": "#d3a959"
+    },
+    "eyes": {
+     "colour": "#4c7a46",
+     "inner": "#7a9446"
+    },
+    "brows": {
+     "colour": null,
+     "amount": 1
+    },
+    "lips": {
+     "colour": "#b46d6a",
+     "amount": 1
+    },
+    "lashes": 1,
+    "face": {},
+    "marks": {
+     "amount": 0.46,
+     "size": 0.66,
+     "colour": null,
+     "nose": true,
+     "cheeks": true,
+     "forehead": false,
+     "shoulders": false
+    }
+   },
+   "lungs": {
+    "totalL": 4.2,
+    "vitalL": 3.1,
+    "tidalL": 0.5,
+    "perMinute": 14,
+    "tidalOfVital": 0.55,
+    "mostLPerMin": 80,
+    "mostPerMinute": 50
+   },
+   "heart": {
+    "restPerMinute": 70,
+    "peakAt": 206,
+    "peakPerYear": 0.88
+   }
+  },
+  "clothes": {
+   "outfit": "painted ringer tee + leggings",
+   "shirtLength": 0,
+   "layers": [
+    {
+     "choice": {
+      "fabric": {
+       "family": "flat",
+       "colour": 4,
+       "image": "c27f3bf578d3ef82"
+      },
+      "match": true,
+      "trim": null,
+      "stitch": 2,
+      "opacity": 1
+     },
+     "detail": {
+      "mode": "auto",
+      "material": null,
+      "override": {
+       "nipple": 0.45,
+       "navel": 0.8
+      }
+     },
+     "template": {
+      "id": "leggingsUnder",
+      "params": {
+       "riseFront": -0.048,
+       "riseSide": 0.10699999999999998,
+       "riseBack": 0.28200000000000003,
+       "riseFrontWidth": 1,
+       "legStart": 0,
+       "legEnd": 0.3,
+       "feet": false,
+       "hemFront": null,
+       "hemBack": null,
+       "neckFront": null,
+       "neckBack": null,
+       "sleeve": -1,
+       "topFront": null,
+       "topBack": null,
+       "topSide": null,
+       "strap": 0,
+       "strapIn": 0,
+       "armhole": null,
+       "neckStyle": "crew",
+       "legCut": null,
+       "length": null,
+       "lowBand": {
+        "waist": 0.015
+       },
+       "lowBowl": 0.7,
+       "follow": {
+        "rise": 0,
+        "riseBack": 0
+       }
+      }
+     },
+     "mask": ""
+    },
+    {
+     "choice": {
+      "fabric": {
+       "family": "athletic",
+       "colour": 9
+      },
+      "match": false,
+      "trim": {
+       "family": "jersey",
+       "colour": 4
+      },
+      "stitch": 1,
+      "opacity": null
+     },
+     "detail": {
+      "mode": "auto",
+      "material": null,
+      "override": {
+       "nipple": 0.45,
+       "navel": 0.8
+      }
+     },
+     "template": {
+      "id": "tank",
+      "params": {
+       "riseFront": null,
+       "riseSide": null,
+       "riseBack": null,
+       "riseFrontWidth": 1,
+       "legStart": 0,
+       "legEnd": 0,
+       "feet": false,
+       "hemFront": -0.1,
+       "hemBack": -0.1,
+       "neckFront": 0.8,
+       "neckBack": 0.9,
+       "sleeve": -1,
+       "topFront": null,
+       "topBack": null,
+       "topSide": null,
+       "strap": 0.55,
+       "strapIn": 1,
+       "armhole": 0.8,
+       "neckStyle": "crew",
+       "legCut": null,
+       "length": 0,
+       "top": "tank"
+      }
+     },
+     "mask": ""
+    },
+    null,
+    null,
+    null,
+    null
+   ],
+   "garments": {},
+   "detail": {
+    "nipple": null,
+    "navel": null
+   },
+   "shoes": "sneakers"
+  }
+ }
+}

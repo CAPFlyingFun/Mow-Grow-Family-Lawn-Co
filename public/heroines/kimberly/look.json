@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "look": "kimberly",
+  "bakedAt": "2026-11-27T20:24:33.701Z",
+  "builderVersion": "0.9.76",
+  "belly": 0,
+  "vertexCount": 115710,
+  "barefootHeightMetres": 1.7000825726877107,
+  "navel": 22,
+  "motion": {
+    "walkBob": 100,
+    "walkSway": 100,
+    "breastBounce": 200
+  },
+  "weeks": 12,
+  "normalScale": [
+    1,
+    -1
+  ],
+  "hair": {
+    "style": "braid",
+    "colour": "#d3a959",
+    "length": 1
+  },
+  "body": "v2-body",
+  "files": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "surface": "surface.webp",
+    "shape": "shape.bin",
+    "pieces": "pieces.bin"
+  },
+  "facts": {
+    "drawnInTheRoom": [
+      "Mesh_0_1 | Material_0 | 201755 triangles | HER SKIN | skinned, 115710 points, attrs skinIndex/position/normal/uv/skinWeight/_cloth_cover/jiggle/babyPush/fabricPaint/fabricRest/fabricRestNormal/fabricAux/fabricSlip/fabricDetail/fabricDetailN/fabricRegionTint, 20 shapes, map yes, vertexColors false, colour #ffffff, rough 1, side 2, patched true",
+      "finger-fills | finger-fills | 7897 triangles | skinned, 4251 points, attrs position/normal/color/skinIndex/skinWeight, 0 shapes, map no, vertexColors true, colour #ffffff, rough 0.4, side 2, patched false",
+      "sneakerL | MeshStandardMaterial | 16942 triangles | skinned, 9202 points, attrs position/uv/color/skinIndex/skinWeight/normal, 0 shapes, map yes, vertexColors true, colour #ffffff, rough 0.85, side 2, patched false",
+      "sneakerR | MeshStandardMaterial | 16942 triangles | skinned, 9202 points, attrs position/uv/color/skinIndex/skinWeight/normal, 0 shapes, map yes, vertexColors true, colour #ffffff, rough 0.85, side 2, patched false",
+      "sarahVulva | Material_0 | 10496 triangles | skinned, 6191 points, attrs position/normal/uv/skinIndex/skinWeight/jiggle/babyPush/color/fabricPaint/fabricRest/fabricRestNormal/fabricAux/fabricSlip/fabricDetail/fabricDetailN/fabricRegionTint, 20 shapes, map yes, vertexColors false, colour #ffffff, rough 1, side 2, patched true",
+      "sarahVagina | MeshStandardMaterial | 14432 triangles | skinned, 7380 points, attrs position/normal/uv/color/softRef/skinIndex/skinWeight, 20 shapes, map no, vertexColors true, colour #ffffff, rough 0.82, side 2, patched true",
+      "sarahHair | sarahHair | 24654 triangles | skinned, 13643 points, attrs position/normal/uv/color/skinIndex/skinWeight, 1 shapes, map yes, vertexColors true, colour #ffffff, rough 0.62, side 2, patched true"
+    ],
+    "extraPieces": [
+      "sneakerL-pictured: 5108 points, 9660 triangles, picture sneaker.webp",
+      "sneakerL-plain: 4090 points, 7280 triangles",
+      "sneakerR-pictured: 5108 points, 9660 triangles, picture sneaker.webp",
+      "sneakerR-plain: 4090 points, 7280 triangles"
+    ],
+    "lowestPointOverTheFloorMetres": 0.00001733601921444672,
+    "solesOverTheFloorMetres": 0.01601737892680212,
+    "crownOverTheFloorMetres": 1.7160999516145128,
+    "pointsTheBuilderMoved": 36365,
+    "movedMostGeometryUnits": 0.16181072917305853,
+    "pointsWithChangedBones": 13408,
+    "restSkinSpread": 0.16335546913083757,
+    "captureMissing": {
+      "position": 0,
+      "normal": 0
+    },
+    "faceSlidersPastTheirEnds": {
+      "sliders": {},
+      "points": 0,
+      "mostMm": 0
+    },
+    "upperLidsAsBaked": 0,
+    "liveBandPoints": 0,
+    "liveWaistPoints": 0,
+    "albedoCoveredTexels": 7537150,
+    "textureIslands": 317,
+    "islandsShrunkTo": 0.8150525093078614
+  }
+}

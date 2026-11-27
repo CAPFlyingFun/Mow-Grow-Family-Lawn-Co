@@ -120,6 +120,9 @@ async function start() {
     couple.setWalking(coupleWalking);
     coupleWalkBtn.classList.toggle('on', coupleWalking);
   });
+  // 🤰 her belly, a test for now (quests and the story will set it): her milk follows it (characters/smiths.ts)
+  document.getElementById('bellyDown')!.addEventListener('click', () => couple.setBelly(couple.belly - 10));
+  document.getElementById('bellyUp')!.addEventListener('click', () => couple.setBelly(couple.belly + 10));
   go('couple');
 
   const compareBtn = document.getElementById('compareBtn')!;

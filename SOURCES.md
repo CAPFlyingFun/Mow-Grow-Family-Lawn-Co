@@ -8,6 +8,9 @@
 | Terrarium height encoding (R*256 + G + B/256 - 32768) | the same as GDM and Beyond Extinction | |
 | The sea: `src/world/ocean.ts` (swell, ripples, reef colours, surf, sky sheen) | GDM `Game/src/world/island/ocean.ts` (from Beyond Extinction's `KauaiStreamScene.ts`) | changed: our (0, 0) is the grid centre; two shoreline pictures (whole island + 2 m Wailua from the lidar); reaches 90 km; pictures handed in by the loader |
 | Ripples picture `public/terrain/water_normal.png` | GDM `Game/public/island/textures/water_normal.png` (from Beyond Extinction) | copied as-is |
-| The couple's bodies: GDM's fast body (Blaze, John), its looks and the live body (`vendor/gdm/src/`) | GDM `Game/src/`, commit `c07b6b0` | copied unchanged; see `vendor/README.md` |
+| The couple's bodies: GDM's fast body, its looks list and the live body (`vendor/gdm/src/`) | GDM `Game/src/`, commit `c07b6b0` | copied unchanged; see `vendor/README.md` |
 | The Character Builder's code they use (`vendor/charb/src/`) | GDM `Char_B/src/` (builder `0e66b62`, v0.9.76) | copied unchanged |
-| Their models and baked looks | read at run time from GDM's live site (`heroines/`, `charb/`) | not copied |
+| The builder's files the Smiths load (`public/charb/`, 18 files, 45 MB) | GDM `Char_B/public/` (builder `0e66b62`) | copied unchanged; `public/charb/FILES.json` lists them |
+| Kimberly and Mark Smith (`data/characters/`) | Joshua's Character Builder export, 2026-11-27 (with her uploaded fabric picture) | `looks.json`: Kimberly at 0 % belly and 0 % milk at his word |
+| Their baked looks (`public/heroines/kimberly/`, `mark/`) | made by GDM's bake page (`Game/bake.html`, `scripts/bake_heroine.py`) on a local, unpushed copy of GDM with these two looks added, her fabric picture put in the builder's picture store first; `skinHeight.webp` by GDM's `scripts/make_skin_height.py` | re-bake after changing either look |
+

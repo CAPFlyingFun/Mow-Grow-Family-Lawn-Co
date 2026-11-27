@@ -1,21 +1,22 @@
 // ============================================================================
-// couple.ts: THE COUPLE, for now GDM's two characters as GDM makes them:
-//   her: Blaze in her default look ('blazeSuit', GDM's first outfit choice), with her LIVE BODY
-//        (the Character Builder's whole hidden body run every frame: baby, womb, organs, springs;
-//        only her skin is drawn: vendor/gdm/src/heroine/fast/liveBody.ts)
-//   him: John ('john'), as GDM makes him: one light detail level for his body, his face and hands sharper
-//        (GDM main.ts JOHN_DETAIL 1 %, JOHN_HEAD_DETAIL 100 %, JOHN_HANDS_DETAIL 15 %)
-// Their looks are GDM's defaults until Joshua shares the updated ones.
+// couple.ts: THE COUPLE, KIMBERLY AND MARK SMITH (characters/smiths.ts).
+//   Kimberly: her baked look, with her LIVE BODY (the Character Builder's whole hidden body run every frame: baby,
+//             womb, organs, springs; only her skin is drawn: vendor/gdm/src/heroine/fast/liveBody.ts)
+//   Mark:     his baked look, as GDM makes its man (GDM main.ts for John): one light detail level for his body, his
+//             face and hands sharper (1 %, head 100 %, hands 15 %)
 //
-// Made by GDM's own code (vendor/gdm, vendor/charb: copied, never edited), their files read from GDM's live
-// site (vite.config.ts). ONE HEAVY THING AT A TIME, as GDM learned on the iPhone (GDM v0.2.151): her body, then
-// her live body, then him.
+// Made by GDM's own code (vendor/gdm, vendor/charb: copied, never edited); their files are this game's own
+// (public/heroines/, public/charb/). ONE HEAVY THING AT A TIME, as GDM learned on the iPhone (GDM v0.2.151): her
+// body, then her live body, then him.
 //
-// THIS IS A PERFORMANCE TEST: they stand on the home lot, or (👫 Walk) walk a slow circle round it, so the cost
-// of two bodies, one of them fully live, can be read off the screen on Joshua's phone.
+// FOR NOW A TEST: they stand on the home lot, or (👫 Walk them) walk a slow circle round it, and her belly can be
+// set (🤰 − / +) to see her live body and milk follow it. Quests and the story will set her belly later.
 // ============================================================================
 import * as THREE from 'three';
 import type { FastHeroine } from '../../vendor/gdm/src/heroine/fast/fastHeroine';
+import type { LiveBody } from '../../vendor/gdm/src/heroine/fast/liveBody';
+import type { BuilderRoom } from '../../vendor/gdm/src/heroine/builderRoom';
+import { KIMBERLY, KIMBERLY_START_BELLY, MARK, milkForBelly, registerSmiths } from './smiths';
 
 export interface Couple {
   /** what each has loaded so far, or its error (for the readout) */
@@ -24,18 +25,29 @@ export interface Couple {
   update(dt: number, elapsed: number): void;
   /** walk the circle, or stand */
   setWalking(on: boolean): void;
+  /** Kimberly's belly, % (her milk follows it) */
+  setBelly(percent: number): void;
+  readonly belly: number;
   /** where they stand (the middle of their circle) */
   readonly spot: THREE.Vector3;
 }
 
 /** How fast they walk the test circle (m/s), and how wide it is (m). */
 const WALK_SPEED = 1.3, CIRCLE = 3.2;
+/** GDM's belt, holsters, pouches, clips and guns: hidden on the Smiths (their names in vendor/gdm beltGear.ts, guns.ts). */
+const GEAR_NAMES = new Set(['belt-and-straps', 'holster-left', 'holster-right', 'clip-pouches', 'pouch-clips', 'clip', 'placeholder-gun']);
+/** The builder's milk slider (sarahLabTool.ts SARAH_LAB_FIELD.body + the body value's name). */
+const MILK_SLIDER = 'sarahlab-body-milk';
 
 export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, spot: THREE.Vector3,
                              ground: (x: number, z: number) => number): Couple {
+  registerSmiths();
   let her: FastHeroine | null = null, him: FastHeroine | null = null;
+  let live: (LiveBody & { builderRoom?: BuilderRoom }) | null = null;
   let herStage = 'waiting', himStage = 'waiting', liveStage = 'waiting';
-  let walking = false, angle = 0;
+  let walking = false, angle = 0, belly = KIMBERLY_START_BELLY;
+  const gear: THREE.Object3D[] = [];
+  const hideGear = (root: THREE.Object3D) => root.traverse((o) => { if (GEAR_NAMES.has(o.name)) gear.push(o); });
 
   // Where each stands while standing still: side by side, facing the sea (east-south-east).
   const face = Math.atan2(1, 0.35); // (yaw: 0 = facing +z, south)
@@ -45,16 +57,25 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     body.setYaw(face);
     body.setWalk(0);
   };
+  // (the builder's body sliders: each label [data-field] sits in a line, and the slider is the line after it)
+  const setMilk = () => {
+    const ui = (live?.builderRoom as (BuilderRoom & { builderUi?: HTMLElement }) | undefined)?.builderUi;
+    const input = ui?.querySelector(`[data-field="${MILK_SLIDER}"]`)?.parentElement?.nextElementSibling;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'range') return;
+    input.value = String(milkForBelly(belly));
+    input.dispatchEvent(new Event('input')); // (as a finger on the slider: the room listens for this)
+  };
 
   (async () => {
     const { createFastHeroine } = await import('../../vendor/gdm/src/heroine/fast/fastHeroine');
-    const { LOOKS, lookKey } = await import('../../vendor/gdm/src/heroine/looks');
-    // ---- her ----
+    const { LOOKS } = await import('../../vendor/gdm/src/heroine/looks');
+    // ---- Kimberly ----
     try {
-      her = await createFastHeroine({ renderer, scene, look: 'blazeSuit', detail: 'auto', targetFps: 30,
+      her = await createFastHeroine({ renderer, scene, look: KIMBERLY, detail: 'auto', targetFps: 30,
         onProgress: (s) => { herStage = s; } });
       her.setGround?.(ground);
       place(her, -1);
+      hideGear(her.root);
       scene.add(her.root);
       herStage = 'ready';
     } catch (e) { herStage = `error: ${e}`; console.error(e); }
@@ -62,18 +83,21 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     if (her) {
       try {
         const { openLiveBody } = await import('../../vendor/gdm/src/heroine/fast/liveBody');
-        const live = await openLiveBody(renderer, LOOKS[lookKey('blazeSuit')], (s) => { liveStage = s; });
+        live = await openLiveBody(renderer, LOOKS[KIMBERLY], (s) => { liveStage = s; });
         her.attachLive(live);
         her.setLiveAwake(true);
+        setMilk();
+        if (belly !== KIMBERLY_START_BELLY) her.setBelly(belly);
         liveStage = 'running';
       } catch (e) { liveStage = `error: ${e}`; console.error(e); }
     }
-    // ---- him ----
+    // ---- Mark ----
     try {
-      him = await createFastHeroine({ renderer, scene, look: 'john', detail: 1, targetFps: 30, sharpParts: false,
+      him = await createFastHeroine({ renderer, scene, look: MARK, detail: 1, targetFps: 30, sharpParts: false,
         headDetail: 100, handsDetail: 15, oneLevel: true, onProgress: (s) => { himStage = s; } });
       him.setGround?.(ground);
       place(him, 1);
+      hideGear(him.root);
       scene.add(him.root);
       himStage = 'ready';
     } catch (e) { himStage = `error: ${e}`; console.error(e); }
@@ -81,13 +105,20 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
 
   return {
     spot,
+    get belly() { return belly; },
     status() {
-      const live = her?.liveInfo();
-      return `Blaze: ${herStage}${live ? ` · live body ${live.stepMs.toFixed(1)} ms, kicks ${live.kicks}` : ` · live: ${liveStage}`}\nJohn: ${himStage}`;
+      const l = her?.liveInfo();
+      return `Kimberly: ${herStage} · belly ${belly}% · milk ${milkForBelly(belly)}%` +
+        `${l ? ` · live body ${l.stepMs.toFixed(1)} ms` : ` · live: ${liveStage}`}\nMark: ${himStage}`;
     },
     setWalking(on) {
       walking = on;
       if (!on) { if (her) place(her, -1); if (him) place(him, 1); }
+    },
+    setBelly(percent) {
+      belly = Math.max(0, Math.min(200, Math.round(percent)));
+      setMilk();               // (set on the hidden body first: its next shape reading has both)
+      her?.setBelly(belly);
     },
     update(dt, elapsed) {
       if (walking) {
@@ -106,6 +137,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       }
       her?.update({ dt, elapsed });
       him?.update({ dt, elapsed });
+      for (const g of gear) g.visible = false; // (GDM shows a holstered gun again each frame: kept hidden)
     },
   };
 }
