@@ -121,8 +121,26 @@ async function start() {
     coupleWalkBtn.classList.toggle('on', coupleWalking);
   });
   // 🤰 her belly, a test for now (quests and the story will set it): her milk follows it (characters/smiths.ts)
-  document.getElementById('bellyDown')!.addEventListener('click', () => couple.setBelly(couple.belly - 10));
-  document.getElementById('bellyUp')!.addEventListener('click', () => couple.setBelly(couple.belly + 10));
+  // (1 % a tap, as GDM's; HELD, it keeps going: after half a second, 10 steps a second, then 25 after two seconds)
+  const holdStep = (id: string, step: number) => {
+    const b = document.getElementById(id)!;
+    let timer = 0, began = 0;
+    const tick = () => {
+      couple.setBelly(couple.belly + step);
+      timer = window.setTimeout(tick, performance.now() - began > 2500 ? 40 : 100);
+    };
+    b.addEventListener('pointerdown', (e) => {
+      b.setPointerCapture(e.pointerId);
+      began = performance.now();
+      couple.setBelly(couple.belly + step);
+      timer = window.setTimeout(tick, 500);
+    });
+    const stop = () => { clearTimeout(timer); };
+    b.addEventListener('pointerup', stop);
+    b.addEventListener('pointercancel', stop);
+  };
+  holdStep('bellyDown', -1);
+  holdStep('bellyUp', 1);
   go('couple');
 
   const compareBtn = document.getElementById('compareBtn')!;

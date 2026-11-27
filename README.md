@@ -10,7 +10,7 @@ A stylized-realistic 3D family lawn-care business sim for desktop and mobile, se
 🧍 walk mode, and 🔍 to compare the 1 m ground with the old ~13.7 m.
 
 The couple, Kimberly and Mark Smith (Joshua's Character Builder characters, on GDM's fast body; her live body
-running), stand on the home lot: 👫 Couple to see them, 👫 Walk them to walk them round a circle, 🤰 −10 / +10 to
+running), stand on the home lot: 👫 Couple to see them, 👫 Walk them to walk them round a circle, 🤰 −1% / +1% (hold to keep going) to
 test her belly (her milk follows it: none to 30 %, full at 130 %).
 
 Next: roads, houses and waterways.

@@ -10,7 +10,7 @@
 // body, then her live body, then him.
 //
 // FOR NOW A TEST: they stand on the home lot, or (👫 Walk them) walk a slow circle round it, and her belly can be
-// set (🤰 − / +) to see her live body and milk follow it. Quests and the story will set her belly later.
+// set (🤰 −1% / +1%, held to keep going) to see her live body and milk follow it. Quests and the story will set her belly later.
 // ============================================================================
 import * as THREE from 'three';
 import type { FastHeroine } from '../../vendor/gdm/src/heroine/fast/fastHeroine';
@@ -109,7 +109,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     status() {
       const l = her?.liveInfo();
       return `Kimberly: ${herStage} · belly ${belly}% · milk ${milkForBelly(belly)}%` +
-        `${l ? ` · live body ${l.stepMs.toFixed(1)} ms` : ` · live: ${liveStage}`}\nMark: ${himStage}`;
+        `${l ? ` · live body ${l.stepMs.toFixed(1)} ms, kicks ${l.kicks}` : ` · live: ${liveStage}`}\nMark: ${himStage}`;
     },
     setWalking(on) {
       walking = on;
