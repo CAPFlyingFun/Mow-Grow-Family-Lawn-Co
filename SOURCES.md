@@ -8,3 +8,6 @@
 | Terrarium height encoding (R*256 + G + B/256 - 32768) | the same as GDM and Beyond Extinction | |
 | The sea: `src/world/ocean.ts` (swell, ripples, reef colours, surf, sky sheen) | GDM `Game/src/world/island/ocean.ts` (from Beyond Extinction's `KauaiStreamScene.ts`) | changed: our (0, 0) is the grid centre; two shoreline pictures (whole island + 2 m Wailua from the lidar); reaches 90 km; pictures handed in by the loader |
 | Ripples picture `public/terrain/water_normal.png` | GDM `Game/public/island/textures/water_normal.png` (from Beyond Extinction) | copied as-is |
+| The couple's bodies: GDM's fast body (Blaze, John), its looks and the live body (`vendor/gdm/src/`) | GDM `Game/src/`, commit `c07b6b0` | copied unchanged; see `vendor/README.md` |
+| The Character Builder's code they use (`vendor/charb/src/`) | GDM `Char_B/src/` (builder `0e66b62`, v0.9.76) | copied unchanged |
+| Their models and baked looks | read at run time from GDM's live site (`heroines/`, `charb/`) | not copied |

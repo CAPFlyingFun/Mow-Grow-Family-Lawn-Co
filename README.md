@@ -9,7 +9,10 @@ A stylized-realistic 3D family lawn-care business sim for desktop and mobile, se
 (phone: stick + drag to look + ▲▼; computer: WASD, drag, Space/C, wheel for speed), places to jump to,
 🧍 walk mode, and 🔍 to compare the 1 m ground with the old ~13.7 m.
 
-Next: the couple (from GDM), then roads, houses and waterways.
+The couple (GDM's Blaze with her live body, and John) stand on the home lot: 👫 Couple to see them,
+👫 Walk them to walk them round a circle (a performance test).
+
+Next: roads, houses and waterways.
 
 ## Terrain
 - `tools/lidar/`: fetches NOAA's 1 m lidar of Kaua'i and makes heightmap tiles from it

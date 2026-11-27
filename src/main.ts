@@ -15,8 +15,9 @@ import { TerrainView, DEEP } from './terrain/terrainView';
 import { FlyCamera } from './camera/flyCamera';
 import { Download } from './core/download';
 import { createOcean } from './world/ocean';
+import { createCouple } from './characters/couple';
 
-declare const __APP_VERSION__: string;
+declare const __MG_VERSION__: string;
 declare const __BUILD_ID__: string;
 
 const readout = document.getElementById('readout')!;
@@ -88,6 +89,7 @@ async function start() {
   const ground = (x: number, z: number) => Math.max(0, heights.heightAt(x, z));
   const [hx, hz] = info.places.home_lot, [ax, az] = info.places.gdm_arrival;
   const PLACES: Record<string, () => [THREE.Vector3, THREE.Vector3]> = {
+    // (👫 the couple: set once they are made, below)
     // the home lot, from just inland, looking out to sea (south-east)
     home: () => [new THREE.Vector3(hx - 70, ground(hx - 70, hz - 50) + 28, hz - 50), new THREE.Vector3(hx + 60, ground(hx, hz), hz + 40)],
     // GDM's arrival beach at the Wailua river mouth, from the water, looking inland
@@ -103,7 +105,22 @@ async function start() {
     fly.lookFrom(from, at);
   };
   chips<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go!)));
-  go('home');
+  // ---- the couple (GDM's two characters, a performance test: characters/couple.ts) ----
+  const [hx0, hz0] = info.places.home_lot;
+  const couple = createCouple(renderer, scene, new THREE.Vector3(hx0, ground(hx0, hz0), hz0), ground);
+  PLACES.couple = () => {
+    // a few metres in front of them (east-south-east, the way they face), at eye height, looking at them
+    const s = couple.spot, fx = s.x + 6.5, fz = s.z + 2.3;
+    return [new THREE.Vector3(fx, ground(fx, fz) + 1.7, fz), new THREE.Vector3(s.x, s.y + 1.1, s.z)];
+  };
+  const coupleWalkBtn = document.getElementById('coupleWalkBtn')!;
+  let coupleWalking = false;
+  coupleWalkBtn.addEventListener('click', () => {
+    coupleWalking = !coupleWalking;
+    couple.setWalking(coupleWalking);
+    coupleWalkBtn.classList.toggle('on', coupleWalking);
+  });
+  go('couple');
 
   const compareBtn = document.getElementById('compareBtn')!;
   compareBtn.classList.add('on');
@@ -114,13 +131,15 @@ async function start() {
   });
 
   // ---- the frame loop ----
-  let last = performance.now(), fps = 60, shown = 0, loaded = false;
+  let last = performance.now(), fps = 60, shown = 0, loaded = false, elapsed = 0;
   renderer.setAnimationLoop(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
+    elapsed += dt;
     fly.update(dt, ground);
     ocean.update(dt, camera);
+    couple.update(dt, elapsed);
     // the haze and how far the camera sees grow with height (low: a hazy horizon; high: the whole island)
     const fog = scene.fog as THREE.Fog, alt = Math.max(0, fly.pos.y);
     fog.near = 4000 + alt * 1.2;
@@ -138,10 +157,11 @@ async function start() {
       shown = now;
       const g = heights.heightAt(fly.pos.x, fly.pos.z), r = renderer.info.render;
       readout.innerHTML =
-        `<b>${fps.toFixed(0)} FPS</b>  Mow & Grow v${__APP_VERSION__} · ${__BUILD_ID__}\n` +
+        `<b>${fps.toFixed(0)} FPS</b>  Mow & Grow v${__MG_VERSION__} · ${__BUILD_ID__}\n` +
         `x ${fly.pos.x.toFixed(0)}  z ${fly.pos.z.toFixed(0)}  · ${fly.speed} m/s${fly.walk ? ' · walking' : ''}\n` +
         `ground ${g.toFixed(1)} m · eyes ${(fly.pos.y - g).toFixed(1)} m up · ${heights.layerAt(fly.pos.x, fly.pos.z)}\n` +
-        `${(r.triangles / 1e6).toFixed(2)}M triangles · ${r.calls} draws${terrain.waiting ? ` · building ${terrain.waiting}` : ''}`;
+        `${(r.triangles / 1e6).toFixed(2)}M triangles · ${r.calls} draws${terrain.waiting ? ` · building ${terrain.waiting}` : ''}\n` +
+        couple.status();
     }
   });
 }
