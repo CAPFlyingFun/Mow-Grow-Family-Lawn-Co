@@ -16,6 +16,8 @@
 // World: GDM's island metres. (0, 0) is the island grid's centre, +x east,
 // +z south (three.js: y is up, so a spot is (x, height, z)).
 // ============================================================================
+import type { Download } from '../core/download';
+import type { OceanPictures } from '../world/ocean';
 
 /** One square of heights on the world. */
 export class HeightGrid {
@@ -54,17 +56,14 @@ export class HeightGrid {
   }
 }
 
-/** Fetch a Terrarium PNG and turn its colours into heights. */
-export async function loadTerrarium(url: string): Promise<{ data: Float32Array; pixels: number }> {
-  const blob = await (await fetch(url)).blob();
-  // ('none' twice: the browser must hand over the colours exactly as stored, or the heights come out wrong)
-  const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+/** Turn a Terrarium picture's colours into heights. */
+export function terrariumHeights(bmp: ImageBitmap): { data: Float32Array; pixels: number } {
+  const w = bmp.width, h = bmp.height; // (read before close(): a closed picture says it is 0 x 0)
   const canvas = typeof OffscreenCanvas !== 'undefined'
-    ? new OffscreenCanvas(bmp.width, bmp.height)
-    : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
+    ? new OffscreenCanvas(w, h)
+    : Object.assign(document.createElement('canvas'), { width: w, height: h });
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   ctx.drawImage(bmp, 0, 0);
-  const w = bmp.width, h = bmp.height; // (read before close(): a closed picture says it is 0 x 0)
   const px = ctx.getImageData(0, 0, w, h).data;
   bmp.close();
   const data = new Float32Array(w * h);
@@ -74,12 +73,15 @@ export async function loadTerrarium(url: string): Promise<{ data: Float32Array; 
 
 /** terrain.json, as bake_layers.py writes it. */
 export interface TerrainInfo {
+  /** every file's size in bytes (for the loading screen) */
+  bytes: Record<string, number>;
   places: Record<string, [number, number]>;
   layers: {
     island: { file: string; x0: number; z0: number; pixels: number; metres_per_pixel: number };
     region: { file: string; x0: number; z0: number; pixels: number; metres_per_pixel: number };
     detail: { x0: number; z0: number; size_m: number; tile_m: number; tile_pixels: number; lidar_percent: number;
               tiles: { file: string; x0: number; z0: number }[] };
+    coast: { island: string; island_size_m: number; detail: string; detail_box: [number, number, number]; ripples: string };
   };
 }
 
@@ -102,21 +104,27 @@ export class IslandHeights {
   }
 }
 
-/** Load everything in terrain.json. `progress` hears each file as it arrives. */
-export async function loadIsland(base: string, progress: (done: number, all: number) => void): Promise<{ heights: IslandHeights; info: TerrainInfo }> {
+/** Load everything in terrain.json: the heights, and the sea's pictures. `dl` counts the bytes as they come. */
+export async function loadIsland(base: string, dl: Download): Promise<{ heights: IslandHeights; info: TerrainInfo; sea: OceanPictures }> {
   const info = (await (await fetch(`${base}terrain/terrain.json`)).json()) as TerrainInfo;
-  const L = info.layers;
-  const all = 2 + L.detail.tiles.length;
-  let done = 0;
-  const tick = <T,>(p: Promise<T>) => p.then((v) => { progress(++done, all); return v; });
-  const [isl, reg, ...tiles] = await Promise.all([
-    tick(loadTerrarium(`${base}terrain/${L.island.file}`)),
-    tick(loadTerrarium(`${base}terrain/${L.region.file}`)),
-    ...L.detail.tiles.map((t) => tick(loadTerrarium(`${base}terrain/${t.file}`))),
+  const L = info.layers, C = L.coast;
+  const files = [L.island.file, L.region.file, ...L.detail.tiles.map((t) => t.file), C.island, C.detail, C.ripples];
+  for (const f of files) dl.expect(info.bytes[f] ?? 0);
+  const get = (f: string) => dl.bitmap(`${base}terrain/${f}`);
+  // (the heights decoded as each arrives; the sea's pictures kept as pictures)
+  const [isl, reg, tiles, coast, coastDetail, ripples] = await Promise.all([
+    get(L.island.file).then(terrariumHeights),
+    get(L.region.file).then(terrariumHeights),
+    Promise.all(L.detail.tiles.map((t) => get(t.file).then(terrariumHeights))),
+    get(C.island), get(C.detail), get(C.ripples),
   ]);
   const island = new HeightGrid(isl.data, isl.pixels, L.island.x0, L.island.z0, L.island.metres_per_pixel);
   const region = new HeightGrid(reg.data, reg.pixels, L.region.x0, L.region.z0, L.region.metres_per_pixel);
   const detail = tiles.map((t, i) => new HeightGrid(t.data, t.pixels, L.detail.tiles[i].x0, L.detail.tiles[i].z0, 1));
   const d = L.detail;
-  return { heights: new IslandHeights(island, region, detail, { x0: d.x0, z0: d.z0, x1: d.x0 + d.size_m, z1: d.z0 + d.size_m }), info };
+  return {
+    heights: new IslandHeights(island, region, detail, { x0: d.x0, z0: d.z0, x1: d.x0 + d.size_m, z1: d.z0 + d.size_m }),
+    info,
+    sea: { coast, islandSize: C.island_size_m, coastDetail, detailBox: C.detail_box, ripples },
+  };
 }

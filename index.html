@@ -14,7 +14,19 @@
     <div id="app"></div>
 
     <!-- Top left: the build, frames per second, where you are -->
-    <div id="readout" class="readout">Loading the island…</div>
+    <div id="readout" class="readout hidden"></div>
+
+    <!-- The loading screen: in the middle, with how much is in, how fast, and how long is left -->
+    <div id="loading" class="loading">
+      <div class="load-card">
+        <div class="load-title">🌱 Mow &amp; Grow</div>
+        <div class="load-sub">Family Lawn Co.</div>
+        <div id="loadWhat" class="load-what">Loading the island…</div>
+        <div class="load-bar"><i id="loadFill"></i></div>
+        <div id="loadSize" class="load-line">Starting…</div>
+        <div id="loadEta" class="load-line"></div>
+      </div>
+    </div>
 
     <!-- Top right: places to jump to, and the speed -->
     <div class="top-right">

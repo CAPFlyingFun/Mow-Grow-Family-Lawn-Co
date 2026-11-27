@@ -30,3 +30,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fc6ee; tou
 
 /* A computer has a keyboard and mouse: the touch controls hide */
 @media (hover: hover) and (pointer: fine) { .stick, .updown { display: none; } }
+
+.hidden { display: none !important; }
+
+/* The loading screen: a card in the middle of the screen */
+.loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 10;
+  background: linear-gradient(#8fc6ee, #cfe9f7 70%, #a7d99a); transition: opacity .5s; }
+.loading.done { opacity: 0; pointer-events: none; }
+.load-card { width: min(82vw, 360px); background: rgba(20, 28, 36, .82); color: #fff; border-radius: 18px;
+  padding: 20px 22px; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.load-title { font: 800 26px system-ui, sans-serif; }
+.load-sub { font: 600 13px system-ui, sans-serif; opacity: .75; margin-bottom: 14px; }
+.load-what { font: 600 14px system-ui, sans-serif; margin-bottom: 10px; }
+.load-bar { height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.load-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #5fbf4a, #9be36b);
+  transition: width .2s; }
+.load-line { font: 600 12px/1.5 ui-monospace, Menlo, monospace; margin-top: 8px; opacity: .9; }

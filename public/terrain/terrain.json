@@ -1,4 +1,27 @@
 {
+ "bytes": {
+  "island.png": 562710,
+  "region.png": 1503339,
+  "coast.png": 70326,
+  "coast-wailua.png": 333567,
+  "water_normal.png": 205703,
+  "wailua-1m/c55_r30.png": 303466,
+  "wailua-1m/c56_r30.png": 298731,
+  "wailua-1m/c57_r30.png": 525703,
+  "wailua-1m/c58_r30.png": 362766,
+  "wailua-1m/c55_r31.png": 317232,
+  "wailua-1m/c56_r31.png": 669754,
+  "wailua-1m/c57_r31.png": 776691,
+  "wailua-1m/c58_r31.png": 350095,
+  "wailua-1m/c55_r32.png": 568958,
+  "wailua-1m/c56_r32.png": 655100,
+  "wailua-1m/c57_r32.png": 820534,
+  "wailua-1m/c58_r32.png": 615204,
+  "wailua-1m/c55_r33.png": 570588,
+  "wailua-1m/c56_r33.png": 702299,
+  "wailua-1m/c57_r33.png": 803561,
+  "wailua-1m/c58_r33.png": 498795
+ },
  "encoding": "terrarium RGB: elev_m = R*256 + G + B/256 - 32768",
  "world": "GDM island metres: +x east, +z south",
  "sea_level": 0,
@@ -122,6 +145,19 @@
    ],
    "lidar_percent": 65.1,
    "source": "NOAA 2013 USACE 1 m lidar (data/lidar/wailua/), the island where it has none, blended over 40 m"
+  },
+  "coast": {
+   "island": "coast.png",
+   "island_size_m": 56000.0,
+   "detail": "coast-wailua.png",
+   "detail_box": [
+    20125,
+    -1750,
+    3500.0
+   ],
+   "encoding": "ground metres = -8 + value / 255 * 10",
+   "ripples": "water_normal.png",
+   "ripples_from": "GDM Game/public/island/textures (Beyond Extinction)"
   }
  }
 }

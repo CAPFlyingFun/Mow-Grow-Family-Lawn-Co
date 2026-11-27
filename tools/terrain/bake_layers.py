@@ -9,6 +9,7 @@
 #                                                           so there is no step at the join
 #   2. public/terrain/region.png   13.7 m  14 km square    GDM's island heights (Beyond Extinction's DEM)
 #   3. public/terrain/island.png   109 m   the whole 56 km GDM's overview.png, copied as-is
+#   and the sea's shoreline pictures (coast.png, coast-wailua.png) and its ripples (water_normal.png)
 #
 # All three: Terrarium colours (height = R*256 + G + B/256 - 32768), metres above the sea.
 #
@@ -90,7 +91,24 @@ for ty in range(H // T):
 layers['detail'] = dict(x0=box['x0'], z0=box['z0'], size_m=float(W), tile_m=T, tile_pixels=T + 1, metres_per_pixel=1.0,
                         tiles=tiles, lidar_percent=m['coverage_percent'],
                         source='NOAA 2013 USACE 1 m lidar (data/lidar/wailua/), the island where it has none, blended over 40 m')
-json.dump(dict(encoding='terrarium RGB: elev_m = R*256 + G + B/256 - 32768', world='GDM island metres: +x east, +z south',
+# ---- the sea's shoreline pictures (for src/world/ocean.ts, the same idea as GDM's coast_mask.png) ----
+# Each pixel holds the ground's height near the sea, -8..+2 m as 0..255, so the sea knows where the land is and how
+# deep it is (reef teal, surf at the beach). Two: the whole island at 27 m a pixel (with the 1 m Wailua patched in),
+# and Wailua alone at 2 m a pixel (the 1 m lidar's own shoreline, sharp up close).
+def coast(h): return Image.fromarray(np.clip((h + 8.0) / 10.0 * 255.0 + 0.5, 0, 255).astype(np.uint8), 'L')
+whole = big.copy()
+bi0, bj0 = int(round((box['x0'] - GRID0) / PX)), int(round((box['z0'] - GRID0) / PX))
+bn = int(round(W / PX))
+sub = nd.zoom(final, (bn + 1) / final.shape[0], order=1)[:bn + 1, :bn + 1]
+whole[bj0:bj0 + sub.shape[0], bi0:bi0 + sub.shape[1]] = sub
+coast(nd.zoom(whole, 2048 / 4097, order=1)).save(f'{OUT}/coast.png', optimize=True)
+coast(final[::2, ::2][:W // 2, :W // 2]).save(f'{OUT}/coast-wailua.png', optimize=True)
+shutil.copy(f'{GDM}/textures/water_normal.png', f'{OUT}/water_normal.png')
+layers['coast'] = dict(island='coast.png', island_size_m=TOTAL, detail='coast-wailua.png', detail_box=[box['x0'], box['z0'], float(W)],
+                       encoding='ground metres = -8 + value / 255 * 10', ripples='water_normal.png', ripples_from='GDM Game/public/island/textures (Beyond Extinction)')
+# every file's size, so the loading screen knows how much there is to fetch
+sizes = {f: os.path.getsize(f'{OUT}/{f}') for f in ['island.png', 'region.png', 'coast.png', 'coast-wailua.png', 'water_normal.png'] + [t['file'] for t in tiles]}
+json.dump(dict(bytes=sizes, encoding='terrarium RGB: elev_m = R*256 + G + B/256 - 32768', world='GDM island metres: +x east, +z south',
                sea_level=0, places=dict(home_lot=[21902, -41], gdm_arrival=[21290, 1288]), layers=layers),
           open(f'{OUT}/terrain.json', 'w'), indent=1)
 print('done:', {k: v.get('pixels', v.get('tile_pixels')) for k, v in layers.items()}, 'islet cells kept', int(islet.sum()))

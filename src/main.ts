@@ -13,6 +13,8 @@ import './style.css';
 import { loadIsland } from './terrain/heights';
 import { TerrainView, DEEP } from './terrain/terrainView';
 import { FlyCamera } from './camera/flyCamera';
+import { Download } from './core/download';
+import { createOcean } from './world/ocean';
 
 declare const __APP_VERSION__: string;
 declare const __BUILD_ID__: string;
@@ -43,13 +45,7 @@ const sun = new THREE.DirectionalLight('#fff1d8', 2.1);
 sun.position.set(0.55, 0.75, 0.35).multiplyScalar(1000);
 scene.add(sun);
 
-// ---- the sea: one big flat sheet at sea level, a little see-through so the reef and sand show ----
-const sea = new THREE.Mesh(
-  new THREE.PlaneGeometry(400000, 400000),
-  new THREE.MeshPhongMaterial({ color: '#2b7fb4', specular: '#bfe6ff', shininess: 90, transparent: true, opacity: 0.8 }),
-);
-sea.rotation.x = -Math.PI / 2;
-scene.add(sea);
+// (the sea itself is world/ocean.ts, made once its pictures are in: see start())
 // the deep sea bed: a dark floor 60 m down, so past the island's own square the water looks as deep as the sea round it
 const seabed = new THREE.Mesh(new THREE.PlaneGeometry(400000, 400000), new THREE.MeshBasicMaterial({ color: DEEP, fog: true }));
 seabed.rotation.x = -Math.PI / 2;
@@ -70,9 +66,23 @@ walkBtn.addEventListener('click', () => { fly.walk = !fly.walk; walkBtn.classLis
 
 async function start() {
   const base = import.meta.env.BASE_URL;
-  const { heights, info } = await loadIsland(base, (done, all) => { readout.textContent = `Loading the island… ${done} of ${all}`; });
+  // ---- the loading screen: how much is in, how fast it's coming, how long is left ----
+  const fill = document.getElementById('loadFill')!, sizeEl = document.getElementById('loadSize')!, etaEl = document.getElementById('loadEta')!;
+  const mb = (b: number) => (b / 1e6).toFixed(1);
+  const dl = new Download((d) => {
+    fill.style.width = `${d.total ? Math.min(100, (d.received / d.total) * 100) : 0}%`;
+    sizeEl.textContent = `${mb(d.received)} / ${mb(d.total)} MB · ${d.filesDone} of ${d.files} files`;
+    const eta = d.eta;
+    etaEl.textContent = d.rate > 0 ? `${mb(d.rate)} MB/s · ${eta < 1 ? 'almost done' : `about ${Math.ceil(eta)} s left`}` : 'Connecting…';
+  });
+  const { heights, info, sea } = await loadIsland(base, dl);
+  document.getElementById('loadWhat')!.textContent = 'Building the ground…';
+  etaEl.textContent = `downloaded in ${dl.seconds.toFixed(1)} s`;
   const terrain = new TerrainView(heights);
+  (window as unknown as { mg: unknown }).mg = { terrain, fly, heights }; // (for testing in the browser's console)
   scene.add(terrain.group);
+  const ocean = createOcean(sea);
+  scene.add(ocean.mesh);
 
   // places to jump to: where to stand, what to look at
   const ground = (x: number, z: number) => Math.max(0, heights.heightAt(x, z));
@@ -104,12 +114,13 @@ async function start() {
   });
 
   // ---- the frame loop ----
-  let last = performance.now(), fps = 60, shown = 0;
+  let last = performance.now(), fps = 60, shown = 0, loaded = false;
   renderer.setAnimationLoop(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     fly.update(dt, ground);
+    ocean.update(dt, camera);
     // the haze and how far the camera sees grow with height (low: a hazy horizon; high: the whole island)
     const fog = scene.fog as THREE.Fog, alt = Math.max(0, fly.pos.y);
     fog.near = 4000 + alt * 1.2;
@@ -117,6 +128,12 @@ async function start() {
     if (Math.abs(camera.far - fog.far * 1.25) > 1000) { camera.far = fog.far * 1.25; camera.updateProjectionMatrix(); }
     terrain.update(fly.pos, 7); // (up to 7 ms a frame building ground: the rest is drawing)
     renderer.render(scene, camera);
+    // the loading screen goes once the ground round the camera is built
+    if (!loaded && terrain.waiting === 0) {
+      loaded = true;
+      document.getElementById('loading')!.classList.add('done');
+      readout.classList.remove('hidden');
+    }
     if (now - shown > 250) {
       shown = now;
       const g = heights.heightAt(fly.pos.x, fly.pos.z), r = renderer.info.render;
@@ -129,4 +146,4 @@ async function start() {
   });
 }
 
-start().catch((e) => { readout.textContent = `Couldn't load the island: ${e}`; console.error(e); });
+start().catch((e) => { document.getElementById('loadWhat')!.textContent = `Couldn't load the island: ${e}`; console.error(e); });
