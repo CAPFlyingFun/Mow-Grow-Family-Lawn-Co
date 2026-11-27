@@ -1,0 +1,21 @@
+{
+  "name": "mow-grow-family-lawn-co",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Mow & Grow: Family Lawn Co. A 3D family lawn-care business sim on a true-scale Kaua'i (desktop + mobile).",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "three": "0.185.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.185.0",
+    "typescript": "~5.8.3",
+    "vite": "^7.0.0"
+  }
+}

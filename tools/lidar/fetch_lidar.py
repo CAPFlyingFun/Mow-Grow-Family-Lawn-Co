@@ -10,7 +10,7 @@
 #   metres above Local Mean Sea Level, latitude/longitude (NAD83 PA11, EPSG:6322).
 #   Public bucket: s3://noaa-nos-coastal-lidar-pds/dem/USACE_Kauai_HI_LMSL_DEM_2013_9335/
 #
-# WHAT IT MAKES (public/terrain/lidar-<area>/):
+# WHAT IT MAKES (data/lidar/<area>/; tools/terrain/bake_layers.py turns it into public/terrain/):
 #   tiles/c<col>_r<row>.png  1 m heights, one tile per square of the 64 x 64 island grid
 #                            (875 m, so 876 x 876 pixels: neighbours share their edge
 #                            pixels so the ground meshes join with no gaps). Terrarium
@@ -117,7 +117,7 @@ report += [f'Filled: {cov:.1f}% of the box has 1 m lidar.',
            f'Heights there: {np.nanmin(heights):.2f} .. {np.nanmax(heights):.2f} m.', '']
 
 # ---- 4. Write the tiles, coverage, preview and manifest -----------------------------------------
-out = os.path.join(ROOT, 'public/terrain', f'lidar-{area}')
+out = os.path.join(ROOT, 'data/lidar', area)  # (raw: kept out of public/, the game ships the baked layers)
 os.makedirs(os.path.join(out, 'tiles'), exist_ok=True)
 def terrarium(h):
     v = np.clip(np.nan_to_num(h, nan=0.0) + 32768.0, 0, 65535.99)

@@ -9,7 +9,7 @@ name: Fetch lidar terrain
 on:
   push:
     branches: [Claude-Work]
-    paths: ['tools/lidar/request.json', 'tools/lidar/fetch_lidar.py']
+    paths: ['tools/lidar/request.json']
   workflow_dispatch:
     inputs:
       mode:
@@ -44,7 +44,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tools/lidar/report.md public/terrain || true
+          git add tools/lidar/report.md data/lidar || true
           if git diff --cached --quiet; then
             echo "Nothing new to commit."
           else

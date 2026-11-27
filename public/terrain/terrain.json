@@ -1,0 +1,127 @@
+{
+ "encoding": "terrarium RGB: elev_m = R*256 + G + B/256 - 32768",
+ "world": "GDM island metres: +x east, +z south",
+ "sea_level": 0,
+ "places": {
+  "home_lot": [
+   21902,
+   -41
+  ],
+  "gdm_arrival": [
+   21290,
+   1288
+  ]
+ },
+ "layers": {
+  "island": {
+   "file": "island.png",
+   "x0": -28000.0,
+   "z0": -28000.0,
+   "size_m": 56000.0,
+   "pixels": 513,
+   "metres_per_pixel": 109.375,
+   "source": "GDM Game/public/island/kauai/overview.png (Beyond Extinction DEM, AWS Terrain Tiles z14)"
+  },
+  "region": {
+   "file": "region.png",
+   "x0": 14875.0,
+   "z0": -7000.0,
+   "size_m": 14000.0,
+   "pixels": 1025,
+   "metres_per_pixel": 13.671875,
+   "source": "GDM Game/public/island/kauai/height (8 x 8 tiles)"
+  },
+  "detail": {
+   "x0": 20125,
+   "z0": -1750,
+   "size_m": 3500.0,
+   "tile_m": 875,
+   "tile_pixels": 876,
+   "metres_per_pixel": 1.0,
+   "tiles": [
+    {
+     "file": "wailua-1m/c55_r30.png",
+     "x0": 20125,
+     "z0": -1750
+    },
+    {
+     "file": "wailua-1m/c56_r30.png",
+     "x0": 21000,
+     "z0": -1750
+    },
+    {
+     "file": "wailua-1m/c57_r30.png",
+     "x0": 21875,
+     "z0": -1750
+    },
+    {
+     "file": "wailua-1m/c58_r30.png",
+     "x0": 22750,
+     "z0": -1750
+    },
+    {
+     "file": "wailua-1m/c55_r31.png",
+     "x0": 20125,
+     "z0": -875
+    },
+    {
+     "file": "wailua-1m/c56_r31.png",
+     "x0": 21000,
+     "z0": -875
+    },
+    {
+     "file": "wailua-1m/c57_r31.png",
+     "x0": 21875,
+     "z0": -875
+    },
+    {
+     "file": "wailua-1m/c58_r31.png",
+     "x0": 22750,
+     "z0": -875
+    },
+    {
+     "file": "wailua-1m/c55_r32.png",
+     "x0": 20125,
+     "z0": 0
+    },
+    {
+     "file": "wailua-1m/c56_r32.png",
+     "x0": 21000,
+     "z0": 0
+    },
+    {
+     "file": "wailua-1m/c57_r32.png",
+     "x0": 21875,
+     "z0": 0
+    },
+    {
+     "file": "wailua-1m/c58_r32.png",
+     "x0": 22750,
+     "z0": 0
+    },
+    {
+     "file": "wailua-1m/c55_r33.png",
+     "x0": 20125,
+     "z0": 875
+    },
+    {
+     "file": "wailua-1m/c56_r33.png",
+     "x0": 21000,
+     "z0": 875
+    },
+    {
+     "file": "wailua-1m/c57_r33.png",
+     "x0": 21875,
+     "z0": 875
+    },
+    {
+     "file": "wailua-1m/c58_r33.png",
+     "x0": 22750,
+     "z0": 875
+    }
+   ],
+   "lidar_percent": 65.1,
+   "source": "NOAA 2013 USACE 1 m lidar (data/lidar/wailua/), the island where it has none, blended over 40 m"
+  }
+ }
+}
