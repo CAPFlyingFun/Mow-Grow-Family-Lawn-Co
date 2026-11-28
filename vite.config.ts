@@ -201,6 +201,23 @@ self.addEventListener('fetch', (event) => {
   };
 }
 
+/** The bytes each of the couple's three big loads fetches (for the loading screen's MB count and bar):
+ *  her body (her baked look + her braid), her live body (the builder's files but his and her hair), him (his baked look,
+ *  the man's body and his hair). Worked out from the files themselves at build time. */
+function loadBytes() {
+  const size = (rel: string): number => {
+    const p = here(`./public/${rel}`);
+    if (!existsSync(p)) return 0;
+    const walk = (d: string): number => readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? walk(join(d, e.name)) : readFileSync(join(d, e.name)).length), 0);
+    try { return walk(p); } catch { return readFileSync(p).length; }
+  };
+  const herHair = size('charb/models/hair/braid.glb') + size('charb/models/hair/braid-light.glb');
+  const him = size('heroines/mark') + size('charb/models/male-base.glb') + size('charb/models/hair/male/side-part.glb') + size('charb/models/hair/male/side-part-light.glb');
+  const her = size('heroines/kimberly') + herHair;
+  const live = size('charb') - herHair - (him - size('heroines/mark'));
+  return { kimberly: her, live, mark: him };
+}
+
 export default defineConfig({
   base: '/Mow-Grow-Family-Lawn-Co/',
   resolve: { alias: { '@charb': CHARB_SRC } },
@@ -208,6 +225,7 @@ export default defineConfig({
   define: {
     __MG_VERSION__: JSON.stringify(pkg.version),
     __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __LOAD_BYTES__: JSON.stringify(loadBytes()),
     // (the builder's own build constants: vendor/charb/src/env.d.ts says what each is. No per-file revisions)
     __APP_VERSION__: JSON.stringify('in-mow-and-grow'),
     __BUILD_COMMIT__: JSON.stringify('in-mow-and-grow'),

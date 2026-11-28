@@ -15,14 +15,18 @@ import { TerrainView, DEEP } from './terrain/terrainView';
 import { FlyCamera } from './camera/flyCamera';
 import { Download } from './core/download';
 import { createOcean } from './world/ocean';
-import { createCouple } from './characters/couple';
+import { createCouple, type CoupleStage } from './characters/couple';
 import { gameIsUp, missingOffline, savedLine, startOffline } from './core/offline';
 
 declare const __MG_VERSION__: string;
 declare const __BUILD_ID__: string;
+/** Bytes each of the couple's three loads fetches (vite.config.ts loadBytes()). */
+declare const __LOAD_BYTES__: Record<CoupleStage, number>;
 
 startOffline();
 const readout = document.getElementById('readout')!;
+// the version on the loading screen too (so a phone shows at once whether it has the newest build)
+document.getElementById('loadVersion')!.textContent = `v${__MG_VERSION__} · ${__BUILD_ID__}`;
 const app = document.getElementById('app')!;
 
 // ---- the renderer, the scene, the camera ----
@@ -89,18 +93,38 @@ walkBtn.addEventListener('click', () => { fly.walk = !fly.walk; walkBtn.classLis
 
 async function start() {
   const base = import.meta.env.BASE_URL;
-  // ---- the loading screen: how much is in, how fast it's coming, how long is left ----
+  // ---- THE LOADING SCREEN: everything the game opens with, in one bar ----
+  // the island (its bytes counted as they arrive: core/download.ts), then the couple's three big loads (her body, her
+  // live body, him: their bytes counted from the browser's record of each file fetched, and each load counted whole as
+  // it finishes, so the bar is right even when the files come from the phone's own store)
   const fill = document.getElementById('loadFill')!, sizeEl = document.getElementById('loadSize')!, etaEl = document.getElementById('loadEta')!;
+  const whatEl = document.getElementById('loadWhat')!;
   const mb = (b: number) => (b / 1e6).toFixed(1);
-  const dl = new Download((d) => {
-    fill.style.width = `${d.total ? Math.min(100, (d.received / d.total) * 100) : 0}%`;
-    sizeEl.textContent = `${mb(d.received)} / ${mb(d.total)} MB · ${d.filesDone} of ${d.files} files`;
-    const eta = d.eta;
-    etaEl.textContent = d.rate > 0 ? `${mb(d.rate)} MB/s · ${eta < 1 ? 'almost done' : `about ${Math.ceil(eta)} s left`}` : 'Connecting…';
-  });
+  const STAGES: CoupleStage[] = ['kimberly', 'live', 'mark'];
+  const charTotal = STAGES.reduce((n, k) => n + __LOAD_BYTES__[k], 0);
+  let charSeen = 0, charDone = 0, current: CoupleStage | null = null;
+  const t0 = performance.now();
+  let dl: Download;
+  const paint = () => {
+    const charIn = Math.min(charDone + (current ? Math.min(charSeen, __LOAD_BYTES__[current]) : 0), charTotal);
+    const total = dl.total + charTotal, got = dl.received + charIn;
+    fill.style.width = `${total ? Math.min(100, (got / total) * 100) : 0}%`;
+    sizeEl.textContent = `${mb(got)} / ${mb(total)} MB`;
+    const rate = got / Math.max(0.5, (performance.now() - t0) / 1000);
+    const left = (total - got) / Math.max(rate, 1);
+    etaEl.textContent = got > 0 ? `${mb(rate)} MB/s · ${left < 1 ? 'almost done' : `about ${Math.ceil(left)} s left`}` : 'Connecting…';
+  };
+  dl = new Download(paint);
+  // (the browser's record of each file it fetched: the couple's files, as each one finishes)
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as PerformanceResourceTiming[])
+        if (/\/(heroines|charb)\//.test(e.name)) charSeen += e.encodedBodySize || e.transferSize || 0;
+      if (current) paint();
+    }).observe({ type: 'resource', buffered: false });
+  } catch { /* (an old browser: the bar moves load by load) */ }
   const { heights, info, sea } = await loadIsland(base, dl);
-  document.getElementById('loadWhat')!.textContent = 'Building the ground…';
-  etaEl.textContent = `downloaded in ${dl.seconds.toFixed(1)} s`;
+  whatEl.textContent = 'Building the ground…';
   const terrain = new TerrainView(heights);
   (window as unknown as { mg: unknown }).mg = { terrain, fly, heights }; // (for testing in the browser's console)
   scene.add(terrain.group);
@@ -129,7 +153,17 @@ async function start() {
   chips<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go!)));
   // ---- the couple (GDM's two characters, a performance test: characters/couple.ts) ----
   const [hx0, hz0] = info.places.home_lot;
-  const couple = createCouple(renderer, scene, new THREE.Vector3(hx0, ground(hx0, hz0), hz0), ground);
+  const STAGE_NAMES: Record<CoupleStage, string> = { kimberly: 'Kimberly', live: 'Kimberly\'s live body', mark: 'Mark' };
+  const couple = createCouple(renderer, scene, new THREE.Vector3(hx0, ground(hx0, hz0), hz0), ground, {
+    gapMs: 1000, // (a second between big loads, as GDM: kinder to the phone's memory)
+    onStage: (stage, done) => {
+      if (done) { charDone += __LOAD_BYTES__[stage]; current = null; }
+      else { current = stage; charSeen = 0; whatEl.textContent = `Loading ${STAGE_NAMES[stage]}… (${STAGES.indexOf(stage) + 1} of 3)`; }
+      paint();
+    },
+  });
+  let coupleIn = false;
+  couple.ready.then(() => { coupleIn = true; whatEl.textContent = 'Building the ground…'; });
   PLACES.couple = () => {
     // a few metres in front of them (east-south-east, the way they face), at eye height, looking at them
     const s = couple.spot, fx = s.x + 6.5, fz = s.z + 2.3;
@@ -191,8 +225,8 @@ async function start() {
     if (Math.abs(camera.far - fog.far * 1.25) > 1000) { camera.far = fog.far * 1.25; camera.updateProjectionMatrix(); }
     terrain.update(fly.pos, 7); // (up to 7 ms a frame building ground: the rest is drawing)
     renderer.render(scene, camera);
-    // the loading screen goes once the ground round the camera is built
-    if (!loaded && terrain.waiting === 0) {
+    // the loading screen goes once the couple are in and the ground round the camera is built
+    if (!loaded && coupleIn && terrain.waiting === 0) {
       loaded = true;
       document.getElementById('loading')!.classList.add('done');
       readout.classList.remove('hidden');

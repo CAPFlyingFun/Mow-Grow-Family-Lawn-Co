@@ -7,7 +7,8 @@
 //
 // Made by GDM's own code (vendor/gdm, vendor/charb: copied, never edited); their files are this game's own
 // (public/heroines/, public/charb/). ONE HEAVY THING AT A TIME, as GDM learned on the iPhone (GDM v0.2.151): her
-// body, then her live body, then him.
+// body, then her live body, then him, a second apart (GDM's spacing, kinder to memory); the loading screen waits
+// for all three (main.ts), so the game opens with them already there.
 //
 // FOR NOW A TEST: they stand on the home lot, or (👫 Walk them) walk a slow circle round it, and her belly can be
 // set (🤰 −1% / +1%, held to keep going) to see her live body and milk follow it. Quests and the story will set her belly later.
@@ -18,7 +19,19 @@ import type { LiveBody } from '../../vendor/gdm/src/heroine/fast/liveBody';
 import type { BuilderRoom } from '../../vendor/gdm/src/heroine/builderRoom';
 import { KIMBERLY, KIMBERLY_START_BELLY, MARK, milkForBelly, registerSmiths } from './smiths';
 
+/** The couple's three big loads, in order (the loading screen names them). */
+export type CoupleStage = 'kimberly' | 'live' | 'mark';
+
+export interface CoupleOptions {
+  /** A pause between one big load and the next (ms). GDM found a gap like this kinder to the phone's memory. */
+  gapMs?: number;
+  /** Each load as it starts (done = false) and as it finishes (done = true). */
+  onStage?: (stage: CoupleStage, done: boolean) => void;
+}
+
 export interface Couple {
+  /** Settles once all three loads are done (or failed: their errors show in status()). */
+  readonly ready: Promise<void>;
   /** what each has loaded so far, or its error (for the readout) */
   status(): string;
   /** each frame */
@@ -40,7 +53,9 @@ const GEAR_NAMES = new Set(['belt-and-straps', 'holster-left', 'holster-right', 
 const MILK_SLIDER = 'sarahlab-body-milk';
 
 export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, spot: THREE.Vector3,
-                             ground: (x: number, z: number) => number): Couple {
+                             ground: (x: number, z: number) => number, options: CoupleOptions = {}): Couple {
+  const gap = () => new Promise((r) => setTimeout(r, options.gapMs ?? 1000));
+  const stage = (s: CoupleStage, done: boolean) => options.onStage?.(s, done);
   registerSmiths();
   let her: FastHeroine | null = null, him: FastHeroine | null = null;
   let live: (LiveBody & { builderRoom?: BuilderRoom }) | null = null;
@@ -66,7 +81,8 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     input.dispatchEvent(new Event('input')); // (as a finger on the slider: the room listens for this)
   };
 
-  (async () => {
+  const ready = (async () => {
+    stage('kimberly', false);
     const { createFastHeroine } = await import('../../vendor/gdm/src/heroine/fast/fastHeroine');
     const { LOOKS } = await import('../../vendor/gdm/src/heroine/looks');
     // ---- Kimberly ----
@@ -79,7 +95,10 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       scene.add(her.root);
       herStage = 'ready';
     } catch (e) { herStage = `error: ${e}`; console.error(e); }
+    stage('kimberly', true);
+    await gap();
     // ---- her live body ----
+    stage('live', false);
     if (her) {
       try {
         const { openLiveBody } = await import('../../vendor/gdm/src/heroine/fast/liveBody');
@@ -91,7 +110,10 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
         liveStage = 'running';
       } catch (e) { liveStage = `error: ${e}`; console.error(e); }
     }
+    stage('live', true);
+    await gap();
     // ---- Mark ----
+    stage('mark', false);
     try {
       him = await createFastHeroine({ renderer, scene, look: MARK, detail: 1, targetFps: 30, sharpParts: false,
         headDetail: 100, handsDetail: 15, oneLevel: true, onProgress: (s) => { himStage = s; } });
@@ -101,9 +123,11 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       scene.add(him.root);
       himStage = 'ready';
     } catch (e) { himStage = `error: ${e}`; console.error(e); }
+    stage('mark', true);
   })();
 
   return {
+    ready,
     spot,
     get belly() { return belly; },
     status() {
