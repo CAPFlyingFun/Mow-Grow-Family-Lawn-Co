@@ -68,6 +68,12 @@
 .mg-shop-btn.is-buy { border-color: rgba(255, 213, 107, 0.85); }
 .mg-shop-btn.is-sell { border-color: rgba(255, 95, 162, 0.75); }
 .mg-shop-close { min-width: 36px; padding: 0; border-radius: 50%; font-size: 15px; }
+/* (a button that is the choice made: who the shop is for. GDM's lit button: teal edge, teal tint) */
+.mg-shop-btn.is-on { border-color: var(--teal, #5ee8c8); background: rgba(94, 232, 200, 0.28); }
+
+/* WHO IT'S FOR (Phase 2): KIMBERLY / MARK, one lit */
+.mg-shop-for { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; }
+.mg-shop-for > span { font-size: 11px; letter-spacing: 0.12em; color: var(--gold, #ffd56b); font-weight: 700; }
 
 /* A mower: its name, what it does, and its buttons */
 .mg-shop-card {

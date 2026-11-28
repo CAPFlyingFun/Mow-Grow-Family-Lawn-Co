@@ -1,0 +1,265 @@
+--- a/src/game/game.ts
++++ b/src/game/game.ts
+@@ -11,9 +11,12 @@
+ //                                      the save, the game clock, money, customers (KNOCK at the door), jobs offered
+ //                                      to accept or decline, graded ⭐ 1-5 and paid; the couple's own lawn first, as the
+ //                                      tutorial (unpaid)
+-//   B  MOWERS AND THE SHED (game/mowers)
+-//                                      the shed at home (SHED): buy, sell, trade in, upgrade (Hill Climb style) and take
+-//                                      a mower out; the one out is parked by the shed, pushed with both hands
++//   B  MOWERS, THE SHED AND THE VEHICLES (game/mowers, game/vehicles)
++//                                      the island shed at home (SHED): buy, sell, trade in, upgrade (Hill Climb style) and
++//                                      take a mower out FOR KIMBERLY OR MARK (each can have one out: Joshua 2026-11-28);
++//                                      walk-behinds pushed with both hands, riding mowers sat on and driven (SIT / GET
++//                                      OFF), the pickup (DRIVE) and its trailer (LOAD MOWER / UNLOAD, HITCH / UNHITCH),
++//                                      auto-travel (the drive badge: ETA, SPEED UP, RECALL). All of it: mowers/crew.ts
+ //
+ // WHAT HAPPENS EACH FRAME (`update`, after the player has moved):
+ //   the mower follows whoever pushes it (its handle 1.1 m ahead of them, turned their way), their hands on its grips;
+@@ -22,8 +25,6 @@
+ //   this is and how it stands.
+ // ============================================================================
+ import * as THREE from 'three';
+-import type { GripShape } from '@charb/actor/handGrip';
+-import type { Hand } from '../../vendor/gdm/src/core/contracts';
+ import type { Player } from '../player/player';
+ import { addControls } from '../../vendor/gdm/src/ui/layoutEditor';
+ import { createNeighbourhood, type Neighbourhood } from '../world/lots';
+@@ -31,10 +32,9 @@
+ import { createEconomy, type Economy } from './economy/economy';
+ import type { EconomyPrompt } from './economy/jobs';
+ import { ECONOMY_CONTROLS } from './ui/economyUi';
+-import { createMowerShop, kimberlyCanUse, isWalkBehind, PREFERS_RIDING_WEEK, shedStandIn, HANDLE_REACH, type MowerModel, type MowerShop } from './mowers';
++import { createMowerShop, IslandShed, MowerCrew, type MowerShop } from './mowers';
++import { createVehicles, DriveBadge, DRIVE_CONTROLS, type Vehicles } from './vehicles';
+ 
+-/** You can take hold of the mower within this far of its handle (metres). */
+-const REACH = 1.4;
+ /** The street's seed: the same street every time (world/lots). */
+ const STREET_SEED = 1;
+ 
+@@ -45,26 +45,18 @@
+   readonly street: Street;
+   readonly economy: Economy;
+   readonly shop: MowerShop;
+-  /** The mower out of the shed now (parked, or pushed). */
+-  mower: MowerModel;
++  /** Both of them's mowers, the pickup and the trailer, in the world (mowers/crew.ts). */
++  readonly crew: MowerCrew;
++  readonly vehicles: Vehicles;
++  readonly shed: IslandShed;
++  private readonly badge: DriveBadge;
+   private readonly moneyEl: HTMLElement;
+   private readonly yardEl: HTMLElement;
+-  private readonly hand = { x: 0, z: 0 };
+   /** What the prompt says now (null: hidden), and the knock it stands for. */
+   private prompt: string | null = null;
+   private knock: EconomyPrompt | null = null;
+-  /** How far ahead of the one pushing it the mower rolls (mowers HANDLE_REACH). */
+-  reach = HANDLE_REACH;
+-  // (their hands on the handle: whose, each hand's pose, and the bits worked out each frame)
+-  private gripping = '';
+-  private readonly gripPose = { left: new THREE.Matrix4(), right: new THREE.Matrix4() };
+-  private readonly gAt = new THREE.Vector3();
+-  private readonly gAxis = new THREE.Vector3();
+-  private readonly gPalm = new THREE.Vector3();
+-  private readonly gWrap = new THREE.Vector3();
+-  private readonly gA = new THREE.Vector3();
+-  private readonly gB = new THREE.Vector3();
+-  private readonly pushAt = { x: 0, z: 0 };
++  /** Speed-ups to spend on auto-travel (earned in game: stream A's to give; GAME_DESIGN.md 6). */
++  speedUps = 0;
+ 
+   constructor(
+     private readonly world: THREE.Object3D,
+@@ -85,7 +77,7 @@
+     this.street = plantStreet(this.hood.lots, ground);
+     world.add(this.street.group);
+     // ---- A: the business (its save, clock, money, customers and jobs), with the lawns handed in ----
+-    this.economy = createEconomy({ lots: this.hood.lots, notice, uiRoot: uiHost, cutWidth: () => this.mower?.kind.cutWidth ?? 0.45 });
++    this.economy = createEconomy({ lots: this.hood.lots, notice, uiRoot: uiHost, cutWidth: () => this.crew?.cutWidth(this.player.who) ?? 0.45 });
+     for (const lot of this.hood.lots) this.economy.attachLawns(lot.id, this.street.lawns.get(lot.id) ?? []);
+     addControls([...ECONOMY_CONTROLS]);
+     // ---- B: the shed at home, its shop, and the mower out ----
+@@ -98,21 +90,32 @@
+       z: park.z - Math.cos(shedYaw) * 1.5 + Math.sin(shedYaw) * 2.2,
+       yaw: shedYaw,
+     };
+-    const shedMesh = shedStandIn();
+-    shedMesh.position.set(shed.x, ground(shed.x, shed.z), shed.z);
+-    shedMesh.rotation.y = shedYaw;
+-    world.add(shedMesh);
++    this.shed = new IslandShed();
++    this.shed.root.position.set(shed.x, ground(shed.x, shed.z), shed.z);
++    this.shed.root.rotation.y = shedYaw;
++    world.add(this.shed.root);
++    // (the pickup is parked at home on the driveway, 4 m on from the mowers' spot toward the street, facing it)
++    this.vehicles = createVehicles({
++      wallet: this.economy.wallet, save: this.economy.save, world, ground,
++      home: { x: park.x + Math.sin(shedYaw) * 4, z: park.z + Math.cos(shedYaw) * 4, yaw: shedYaw },
++    });
+     this.shop = createMowerShop({
+       wallet: this.economy.wallet, save: this.economy.save, uiRoot: uiHost, notice, ground, shed,
+-      kimberlyWeek: () => this.player.kimberlyWeek,
++      kimberlyWeek: () => this.player.kimberlyWeek, played: () => this.player.who, garage: this.vehicles.garage,
+     });
+     addControls([{ id: 'mgShop', selector: '.mg-shop', label: 'Mower shop (the shed)', whenNeeded: true }]);
+-    this.mower = this.bringOut();
+-    this.shop.onTakeOut(() => {
+-      this.letGo();
+-      this.mower.dispose();
+-      this.mower = this.bringOut();
++    // (the corded mower's socket: by the house, where the couple start, 0.4 m up)
++    const h = this.hood.home.spawn;
++    this.crew = new MowerCrew({
++      shop: this.shop, world, ground, player, notice, vehicles: this.vehicles,
++      socket: { x: h.x, y: ground(h.x, h.z) + 0.4, z: h.z },
++      // its blade cuts what it swept, on any lawn under it
++      cut: (x0, z0, x1, z1, width) => { for (const p of this.street.patches) if (p.contains(x1, z1, 1)) p.cut(x0, z0, x1, z1, width); },
++      // (what can't be driven into: each lot's obstacles, the house, fences, trunks)
++      blocked: (x, z) => this.hood.lots.some((l) => l.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.4)),
+     });
++    this.badge = new DriveBadge(layer, () => { if (this.speedUps > 0) { this.speedUps--; this.vehicles.speedUp(60); } }, () => this.vehicles.recall());
++    addControls([...DRIVE_CONTROLS]);
+     // ---- the money and the yard banner (top middle) ----
+     this.moneyEl = el('div', 'mg-money', layer);
+     this.yardEl = el('div', 'mg-yard', layer);
+@@ -130,101 +133,27 @@
+     addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && this.prompt !== null) this.act(); });
+   }
+ 
+-  /** The mower out of the shed, made and parked by the shed door (a corded one plugged in at the house). */
+-  private bringOut(): MowerModel {
+-    const m = this.shop.makeModel(this.shop.out());
+-    const p = this.shop.parkSpot();
+-    m.place(p.x, p.z, p.yaw, this.ground(p.x, p.z));
+-    m.lastX = p.x; m.lastZ = p.z;
+-    // (the corded mower's socket: by the house, where the couple start, 0.4 m up)
+-    const h = this.hood.home.spawn;
+-    m.setSocket({ x: h.x, y: this.ground(h.x, h.z) + 0.4, z: h.z });
+-    this.world.add(m.root);
+-    return m;
+-  }
+-
+-  /** The prompt button, or E: LET GO, PUSH MOWER, SHED or KNOCK, whichever it says. */
++  /** The prompt button, or E: whatever it says (the crew's words first: mowers, the pickup, the trailer). */
+   act(): void {
+     const s = this.player.spot();
+     if (!s) return;
++    if (this.crew.act()) return;
+     if (this.prompt === 'KNOCK' && this.knock) { this.economy.act(this.knock); return; }
+-    if (this.prompt === this.shop.promptWord) { if (this.shop.isOpen) this.shop.close(); else this.shop.open(); return; }
+-    if (this.mower.pushedBy) { this.letGo(); return; }
+-    // Kimberly's weeks (Joshua, 2026-11-28: any mower until 28 weeks; then powered push mowers and the Cloud Nine to 36, riding preferred from 30)
+-    if (s.who === 'kimberly' && !kimberlyCanUse(this.mower.kind, this.player.kimberlyWeek)) {
+-      this.notice(`Kimberly: "Not at ${Math.floor(this.player.kimberlyWeek)} weeks! Mark, your turn 😅"`);
+-      return;
+-    }
+-    // (from 30 weeks she would rather ride: she still will push a powered one where it's needed, and says so)
+-    if (s.who === 'kimberly' && this.player.kimberlyWeek >= PREFERS_RIDING_WEEK && isWalkBehind(this.mower.kind)) {
+-      this.notice(`Kimberly: "${Math.floor(this.player.kimberlyWeek)} weeks… I'd rather be riding, but this yard needs the small one 😅"`);
+-    }
+-    this.mower.pushedBy = s.who;
+-    this.player.setLoad(s.who, { topPace: this.mower.kind.topPace, effort: this.mower.kind.effort });
+-    this.mower.lastX = this.mower.x; this.mower.lastZ = this.mower.z;
+-  }
+-
+-  private letGo(): void {
+-    if (this.mower.pushedBy) this.player.setLoad(this.mower.pushedBy as Who, null);
+-    this.mower.pushedBy = '';
+-    this.release();
+-  }
+-
+-  /**
+-   * THEIR HANDS ON THE HANDLE (Joshua, 2026-11-28: "the hands should grip around the handle and the hands move the
+-   * mower", both of them): each hand reaches for its grip and closes round it, as GDM's hands hold a rail (GDM main.ts,
+-   * the chair's backrest: `gripPose`, `reach` the first time, then `moveReach` as it moves, `hold` the bar). Each
+-   * mower's grips are its own (mowers `grip`); their palms come onto them from above and behind.
+-   */
+-  private grip(who: Who): void {
+-    const hands = this.player.bodyOf(who)?.hands;
+-    if (!hands) return;
+-    const root = this.mower.root, G = this.mower.grip;
+-    root.updateMatrixWorld(true);
+-    const first = this.gripping !== who;
+-    if (first && this.gripping) this.release();
+-    for (const hand of ['left', 'right'] as Hand[]) {
+-      if (hands.hasGun(hand)) continue;
+-      const x = hand === 'left' ? G.x : -G.x;
+-      this.gAt.set(x, G.y, G.z).applyMatrix4(root.matrixWorld);
+-      this.gAxis.set(1, 0, 0).transformDirection(root.matrixWorld);
+-      this.gPalm.set(G.palm[0], G.palm[1], G.palm[2]).normalize().transformDirection(root.matrixWorld); // (palm onto it)
+-      this.gWrap.crossVectors(this.gPalm, this.gAxis).multiplyScalar(G.wrap);                         // (fingers round)
+-      hands.gripPose(hand, this.gAt, this.gAxis, this.gPalm, this.gWrap, G.radius, this.gripPose[hand]);
+-      this.gA.set(x - G.half, G.y, G.z).applyMatrix4(root.matrixWorld);
+-      this.gB.set(x + G.half, G.y, G.z).applyMatrix4(root.matrixWorld);
+-      const shape: GripShape = { kind: 'cylinder', a: [this.gA.x, this.gA.y, this.gA.z], b: [this.gB.x, this.gB.y, this.gB.z], radius: G.radius };
+-      if (first) { hands.reach(hand, this.gripPose[hand], undefined, true); hands.hold(hand, shape); }
+-      else { hands.moveReach(hand, this.gripPose[hand]); hands.hold(hand, shape, true); }
+-    }
+-    this.gripping = who;
+-  }
+-
+-  /** Their hands let go and come back to their own pose. */
+-  private release(): void {
+-    const hands = this.gripping ? this.player.bodyOf(this.gripping as Who)?.hands : null;
+-    if (hands) for (const hand of ['left', 'right'] as Hand[]) { hands.hold(hand, null); hands.reach(hand, null); }
+-    this.gripping = '';
++    if (this.prompt === this.shop.promptWord) { if (this.shop.isOpen) this.shop.close(); else this.shop.open(); }
+   }
+ 
+   /** Each frame (after the player has moved; `camera` in the island's own metres). */
+   update(dt: number, swappedTo: string, camera: THREE.Camera): void {
+     const s = this.player.spot();
+-    // (swapped away from the one pushing: they let go, the mower stays)
+-    if (this.mower.pushedBy && this.mower.pushedBy !== swappedTo) this.letGo();
+-    const m = this.mower;
+-    if (s && m.pushedBy === s.who) {
+-      // it rolls HANDLE_REACH in front of them, turned their way (a corded one no further than its cord reaches)
+-      this.pushAt.x = s.x + Math.sin(s.yaw) * this.reach;
+-      this.pushAt.z = s.z + Math.cos(s.yaw) * this.reach;
+-      m.clampToCord(this.pushAt);
+-      m.place(this.pushAt.x, this.pushAt.z, s.yaw, this.ground(this.pushAt.x, this.pushAt.z));
+-      this.grip(s.who);
+-      // its blade cuts what it swept since last frame, on any lawn under it
+-      for (const p of this.street.patches) if (p.contains(this.pushAt.x, this.pushAt.z, 1)) p.cut(m.lastX, m.lastZ, this.pushAt.x, this.pushAt.z, m.kind.cutWidth);
+-      m.lastX = this.pushAt.x; m.lastZ = this.pushAt.z;
+-    }
+-    m.tick(dt);
++    // both of them's mowers (pushed, ridden, parked), the pickup and the trailer, an auto-travel; every blade cuts
++    this.crew.update(dt, swappedTo as 'kimberly' | 'mark');
++    this.shed.tick(dt);
++    // the drive badge: the speed while driving, the ETA while the pickup drives itself
++    const riding = s ? this.crew.ridingNow(s.who) : null;
++    const mark = this.vehicles.mapMarker(), travel = this.vehicles.travel;
++    this.badge.update(dt, mark && travel
++      ? { kind: 'travel', to: 'the job', etaText: mark.etaText, speedUps: this.speedUps, returning: travel.state === 'returning' }
++      : riding && this.crew.driving ? { kind: 'driving', speed: riding.speed } : null);
+     // the business: its clock moves on, the lawns grow by it (A grows them), jobs are watched, graded and paid
+     this.economy.update(dt);
+     // the street and its greenery drawn for where the camera is (near in detail, far simple; A grows the grass, so 0)
+@@ -242,16 +171,15 @@
+             : `🏡 ${v.owner} · ${pct}% mown · pays $${v.price}`;
+       this.yardEl.hidden = false;
+     } else this.yardEl.hidden = true;
+-    // the prompt: LET GO while pushing; PUSH MOWER at its handle; SHED at the shed door; KNOCK at a neighbour's door
+-    let near = false;
+-    if (s && !m.pushedBy) {
+-      m.handleSpot(this.hand);
+-      near = Math.hypot(this.hand.x - s.x, this.hand.z - s.z) < REACH;
+-    }
+-    const atShed = !!s && !m.pushedBy && this.shop.atShed(s.x, s.z);
++    // the prompt: the crew's (LET GO / PUSH MOWER, SIT / GET OFF, DRIVE, LOAD MOWER / UNLOAD, HITCH / UNHITCH) first;
++    // then SHED at the shed door (its doors swing open while you stand there); KNOCK at a neighbour's door
++    const crewSays = this.crew.prompt();
++    const busy = !!s && (!!this.crew.ridingNow(s.who) || this.crew.mowerOf(s.who)?.pushedBy === s.who);
++    const atShed = !!s && !busy && this.shop.atShed(s.x, s.z);
++    this.shed.setOpen(atShed || this.shop.isOpen);
+     if (!atShed && this.shop.isOpen) this.shop.close(); // (walking away from the shed closes it)
+-    this.knock = s && !m.pushedBy && !near && !atShed ? this.economy.promptAt(s.x, s.z) : null;
+-    const label = s && m.pushedBy === s.who ? 'LET GO' : near ? 'PUSH MOWER' : atShed ? this.shop.promptWord : this.knock?.label ?? null;
++    this.knock = s && !busy && !crewSays && !atShed ? this.economy.promptAt(s.x, s.z) : null;
++    const label = crewSays ?? (atShed ? this.shop.promptWord : this.knock?.label ?? null);
+     if (label !== this.prompt) { this.prompt = label; this.setPrompt(label); }
+   }
+ 

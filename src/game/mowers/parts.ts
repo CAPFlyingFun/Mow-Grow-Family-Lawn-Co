@@ -21,6 +21,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /** The one material every mower part shares: its colours come from the geometry (vertex colours). */
 export const MOWER_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true });
 
+/**
+ * The one see-through material (the Cloud Nine's cab, the pickup's windows): tinted glass, shared by every model that
+ * has windows, so all the glass on screen is one kind of draw. (Never disposed with a model: it is shared.)
+ */
+export const GLASS_MATERIAL = new THREE.MeshLambertMaterial({ color: '#9fc4d6', transparent: true, opacity: 0.32, depthWrite: false });
+
 /** Which way a cylinder lies. */
 export type Axis = 'x' | 'y' | 'z';
 

@@ -10,6 +10,13 @@
 //                   air filter, muffler, fuel cap), the pull rope up to the handle, a fabric grass bag at the back
 //   selfPropelled   the same 21" deck in charcoal with orange touches, but its BIG REAR WHEELS drive (a gearbox between
 //                   them) and its handle has a second bar, the drive bail, that sets it rolling
+// Phase 2 (2026-11-28) adds the last two walk-behinds:
+//   cordless        the same 21" self-propelled deck in teal, a battery motor under a smooth hood where the engine was,
+//                   two battery packs slotted in on top (no pull rope, no fuel cap), the drive bail
+//   wideWalk        a 36" commercial hydro walk-behind (the pros' mower before they ride): a wide steel deck out front on
+//                   two swivel casters, big drive tyres at the back under the engine and twin fuel tanks, and a steel
+//                   handle with its two drive levers on the grips
+// The ridden mowers are built in riders.ts.
 //
 // Every handle puts its grips on the same spots (model.ts BASE_GRIP: 1.05 m up, 0.78 m behind the mower's middle,
 // 0.2 m either side), the spots GDM's arms were tuned to reach on 2026-11-28. The sizes are the real things': a 21" deck
@@ -23,6 +30,7 @@ import * as THREE from 'three';
 import { MOWER_MATERIAL, Parts, wheelGeometry } from './parts';
 import { BASE_GRIP, type GripSpec, type ModelParts, type Roller } from './model';
 import type { MowerKind } from './specs';
+import { buildRider, RIDER_IDS } from './riders';
 
 /** Each model's grips: all on the base spots for now (one row each, so any can be tuned on its own). */
 export const GRIPS: Readonly<Record<string, GripSpec>> = {
@@ -30,6 +38,9 @@ export const GRIPS: Readonly<Record<string, GripSpec>> = {
   corded: { ...BASE_GRIP, radius: 0.019 },
   gasPush: { ...BASE_GRIP, radius: 0.019 },
   selfPropelled: { ...BASE_GRIP, radius: 0.019 },
+  cordless: { ...BASE_GRIP, radius: 0.019 },
+  // (the commercial handle's grips are thicker rubber, on the same spots)
+  wideWalk: { ...BASE_GRIP, radius: 0.021 },
 };
 
 const STEEL = '#b9c0c6';
@@ -41,7 +52,9 @@ export function buildParts(kind: MowerKind): ModelParts {
     case 'reel': return reel(kind);
     case 'corded': return corded();
     case 'selfPropelled': return selfPropelled();
-    default: return gasPush();
+    case 'cordless': return cordless();
+    case 'wideWalk': return wideWalk();
+    default: return RIDER_IDS.has(kind.id) ? buildRider(kind) : gasPush();
   }
 }
 
@@ -162,6 +175,8 @@ interface GasLook {
   deck: string; engine: string; accent: string; bag: string; tube: string;
   front: { r: number; z: number }; rear: { r: number; z: number };
   grip: GripSpec;
+  /** A battery mower: its motor hood and packs instead of the petrol engine, and no pull rope (cordless). */
+  motor?: (e: Parts) => void;
 }
 
 function gasMower(look: GasLook, extra?: (p: Parts) => void): ModelParts {
@@ -202,13 +217,17 @@ function gasMower(look: GasLook, extra?: (p: Parts) => void): ModelParts {
   loopHandle(p, g, foot, look.tube, BLACK, look.accent);
   const topX = g.x + g.half + 0.01;
   const t = 0.5, gx = -(foot.x + (topX - foot.x) * t) - 0.015, gy = foot.y + (g.y - foot.y) * t, gz = foot.z + (g.z - foot.z) * t;
-  p.bar([-0.08, 0.33, -0.08], [gx, gy, gz], 0.004, ROPE, 5);
-  p.box(0.02, 0.03, 0.03, BLACK, gx, gy, gz);
-  p.cyl(0.012, 0.08, BLACK, gx - 0.02, gy - 0.02, gz, 'z', 8);
+  if (!look.motor) {
+    p.bar([-0.08, 0.33, -0.08], [gx, gy, gz], 0.004, ROPE, 5);
+    p.box(0.02, 0.03, 0.03, BLACK, gx, gy, gz);
+    p.cyl(0.012, 0.08, BLACK, gx - 0.02, gy - 0.02, gz, 'z', 8);
+  }
   extra?.(p);
   root.add(mesh(p.build()));
   // the engine: its own mesh, so it can shake while it runs
   const e = new Parts();
+  if (look.motor) look.motor(e);
+  else {
   e.cyl(0.12, 0.05, GREY, 0, 0.235, 0, 'y', 18);                 // crankcase
   e.cyl(0.13, 0.12, look.engine, 0, 0.32, 0, 'y', 20, 0.12);     // the shroud
   e.cyl(0.085, 0.02, look.accent, 0, 0.39, 0, 'y', 18);          // the recoil starter's cap
@@ -219,6 +238,7 @@ function gasMower(look: GasLook, extra?: (p: Parts) => void): ModelParts {
   e.box(0.04, 0.07, 0.13, GREY, -0.16, 0.25, 0.05);              // the muffler's heat shield
   e.cyl(0.012, 0.04, BLACK, 0.125, 0.27, 0.06, 'x', 8);          // the spark plug's boot
   e.box(0.03, 0.03, 0.03, BLACK, -0.08, 0.33, -0.1);             // where the rope comes out
+  }
   const engine = mesh(e.build());
   engine.position.set(0, 0, 0.02);
   root.add(engine);
@@ -257,9 +277,116 @@ function selfPropelled(): ModelParts {
   });
 }
 
+// --------------------------------------------------------------------------------------------------- the cordless
+
+/**
+ * THE CORDLESS (Phase 2): the self-propelled 21" deck and drive, but a battery mower: a teal deck, a smooth domed motor
+ * hood where the petrol engine sat (its "engine" part, so it still hums a little while it runs), two battery packs
+ * slotted into the top with their charge lights, a push-button start box on the bar, and no pull rope.
+ */
+function cordless(): ModelParts {
+  const TEAL = '#1f8f8a', SHELL = '#2b2f35', LIGHT = '#7cff6a';
+  const g = GRIPS.cordless;
+  return gasMower({
+    deck: TEAL, engine: SHELL, accent: '#e8eef0', bag: '#2a2d31', tube: '#202225',
+    front: { r: 0.09, z: 0.23 }, rear: { r: 0.13, z: -0.24 }, grip: g,
+    motor: (e) => {
+      e.cyl(0.13, 0.06, SHELL, 0, 0.24, 0, 'y', 20, 0.125);        // the motor's housing on the deck
+      e.ball(0.135, SHELL, 0, 0.27, 0, 1, 0.55, 1.1, 18);           // its smooth hood
+      for (const sx of [-1, 1]) {
+        e.box(0.075, 0.07, 0.14, TEAL, sx * 0.045, 0.335, -0.01);    // the two battery packs, slotted in on top
+        e.box(0.06, 0.012, 0.02, LIGHT, sx * 0.045, 0.372, 0.05);    // their charge lights
+      }
+      e.box(0.17, 0.02, 0.18, '#3a4048', 0, 0.305, -0.01);          // the battery bay's lid hinge plate
+    },
+  }, (p) => {
+    // the drive bail, as the self-propelled one's, and the start button box on the bar
+    const bz = g.z + 0.03, by = g.y - 0.045;
+    p.bar([-g.x, by, bz], [g.x, by, bz], 0.008, TEAL);
+    for (const sx of [-1, 1]) p.bar([sx * g.x, by, bz], [sx * (g.x + 0.07), g.y - 0.1, g.z + 0.06], 0.007, TEAL);
+    p.box(0.07, 0.05, 0.05, SHELL, 0, g.y - 0.03, g.z + 0.02);
+    p.cyl(0.012, 0.01, LIGHT, 0, g.y - 0.003, g.z + 0.02, 'y', 10);
+    for (const sx of [-1, 1]) p.box(0.065, 0.015, 0.24, TEAL, sx * 0.31, 0.275, -0.24);   // fenders over the big wheels
+  });
+}
+
+// ------------------------------------------------------------------------------------------ the wide walk-behind
+
+/**
+ * THE 36" COMMERCIAL WALK-BEHIND (Phase 2): built like the real hydro walk-behinds landscapers use. The 0.95 m deck is
+ * OUT FRONT (its middle 0.3 m ahead of the machine's middle) on two small swivel casters; the big drive tyres are at the
+ * back under the engine, the twin fuel tanks over them; the handle rises back from the frame to a bar on the same grip
+ * spots as every walk-behind (BASE_GRIP: the arms were tuned to them on 2026-11-28), with a drive lever over each grip.
+ * Its middle (0, 0, 0) is still the point game.ts holds HANDLE_REACH ahead of the one walking behind it.
+ */
+function wideWalk(): ModelParts {
+  const RED = '#b8262b', FRAME = '#2a2c30', GREY = '#6b7078', TANK = '#1d1f22';
+  const g = GRIPS.wideWalk;
+  const root = new THREE.Group();
+  const rollers: Roller[] = [];
+  // the drive tyres (13" radius-ish, wide turf tread) and the two casters
+  const RR = 0.2, CR = 0.1;
+  const rearGeo = wheelGeometry(RR, 0.16, BLACK, GREY, RED);
+  for (const sx of [-1, 1]) rollers.push(roller(root, rearGeo, sx * 0.38, RR, -0.22, RR, 1));
+  const casterGeo = wheelGeometry(CR, 0.07, BLACK, GREY, STEEL);
+  for (const sx of [-1, 1]) rollers.push(roller(root, casterGeo, sx * 0.38, CR, 0.72, CR, 1));
+  const p = new Parts();
+  // the deck: a wide steel skirt with a rounded nose, the top plate, the right-side discharge chute, the spindle covers
+  const DZ = 0.3, DW = 0.95, DL = 0.72;
+  p.box(DW, 0.1, DL, RED, 0, 0.12, DZ);
+  p.cyl(0.05, DW, RED, 0, 0.12, DZ + DL / 2, 'x', 12);
+  p.box(DW - 0.04, 0.02, DL - 0.04, RED, 0, 0.18, DZ);
+  p.box(0.12, 0.07, 0.3, FRAME, -DW / 2 - 0.06, 0.12, DZ - 0.05, 0, 0, -0.3);
+  for (const sx of [-1, 1]) p.cyl(0.08, 0.04, FRAME, sx * 0.23, 0.21, DZ, 'y', 14);
+  p.box(0.6, 0.03, 0.06, STEEL, 0, 0.21, DZ - 0.25);                 // the belt shield
+  // the caster forks and the front bumper
+  for (const sx of [-1, 1]) { p.box(0.025, 0.18, 0.04, FRAME, sx * 0.43, 0.17, 0.72); p.box(0.025, 0.18, 0.04, FRAME, sx * 0.33, 0.17, 0.72); }
+  p.bar([-0.45, 0.24, 0.76], [0.45, 0.24, 0.76], 0.015, FRAME);
+  // the frame back to the drive tyres, the hydro pumps, the axle
+  for (const sx of [-1, 1]) p.box(0.06, 0.08, 0.8, FRAME, sx * 0.22, 0.3, -0.05);
+  for (const sx of [-1, 1]) p.box(0.1, 0.12, 0.12, '#1d1f22', sx * 0.15, 0.28, -0.22);
+  p.cyl(0.02, 0.62, STEEL, 0, RR, -0.22, 'x', 8);
+  // the twin fuel tanks over the tyres, and their caps
+  for (const sx of [-1, 1]) {
+    p.box(0.14, 0.13, 0.36, TANK, sx * 0.38, 0.5, -0.22);
+    p.cyl(0.025, 0.03, '#e0b000', sx * 0.38, 0.58, -0.14, 'y', 10);
+  }
+  // the handle: two tubes up and back to the bar on the grips' spots; a drive lever over each grip; the throttle box
+  const foot = { x: 0.24, y: 0.36, z: -0.38 };
+  for (const sx of [-1, 1]) {
+    p.bar([sx * foot.x, foot.y, foot.z], [sx * (g.x + 0.1), g.y - 0.08, g.z + 0.1], 0.016, FRAME);
+    p.bar([sx * (g.x + 0.1), g.y - 0.08, g.z + 0.1], [sx * (g.x + g.half + 0.02), g.y, g.z], 0.016, FRAME);
+  }
+  p.bar([-(g.x + g.half + 0.02), g.y, g.z], [g.x + g.half + 0.02, g.y, g.z], 0.016, FRAME);
+  for (const sx of [-1, 1]) {
+    p.cyl(g.radius, g.half * 2 + 0.02, BLACK, sx * g.x, g.y, g.z, 'x', 12);                // the rubber grips
+    p.bar([sx * (g.x - g.half), g.y + 0.04, g.z + 0.05], [sx * (g.x + g.half), g.y + 0.04, g.z + 0.05], 0.008, RED); // drive levers
+    for (const e of [-1, 1]) p.bar([sx * (g.x + e * g.half), g.y + 0.04, g.z + 0.05], [sx * (g.x + e * g.half), g.y, g.z + 0.01], 0.006, RED);
+  }
+  p.box(0.16, 0.08, 0.07, FRAME, 0, g.y - 0.05, g.z + 0.05);
+  p.box(0.04, 0.02, 0.02, '#e0b000', 0.04, g.y - 0.005, g.z + 0.05);
+  // the cutting-height pin plate on the deck's front
+  p.box(0.3, 0.12, 0.02, STEEL, 0.2, 0.25, DZ + 0.1);
+  root.add(mesh(p.build()));
+  // the engine: a twin-cylinder lump on the frame between the tanks (its own mesh: it shakes), air filter, muffler
+  const e = new Parts();
+  e.box(0.36, 0.22, 0.3, '#202225', 0, 0.48, -0.2);
+  e.box(0.3, 0.08, 0.26, RED, 0, 0.63, -0.2);
+  e.cyl(0.07, 0.08, BLACK, 0.08, 0.7, -0.15, 'y', 14);
+  e.box(0.08, 0.12, 0.2, GREY, -0.2, 0.45, -0.35);
+  e.cyl(0.06, 0.02, GREY, 0, 0.68, -0.3, 'y', 12);
+  const engine = mesh(e.build());
+  root.add(engine);
+  // two blades under the deck (only one is drawn spinning: they are hidden under it, a spinning one is seen from low down)
+  const blade = bladeMesh(0.46);
+  blade.position.set(0.23, 0.06, DZ);
+  root.add(blade);
+  return { root, rollers, blade, engine, grip: g };
+}
+
 // --------------------------------------------------------------------------------------------------------- helpers
 
-function mesh(geometry: THREE.BufferGeometry): THREE.Mesh {
+export function mesh(geometry: THREE.BufferGeometry): THREE.Mesh {
   return new THREE.Mesh(geometry, MOWER_MATERIAL);
 }
 
@@ -273,7 +400,7 @@ function bladeMesh(length: number): THREE.Mesh {
 }
 
 /** A wheel on the model at (x, y, z), turning as it rolls. */
-function roller(root: THREE.Group, geometry: THREE.BufferGeometry, x: number, y: number, z: number, radius: number, gear: number): Roller {
+export function roller(root: THREE.Object3D, geometry: THREE.BufferGeometry, x: number, y: number, z: number, radius: number, gear: number): Roller {
   const m = mesh(geometry);
   m.position.set(x, y, z);
   root.add(m);

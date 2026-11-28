@@ -15,11 +15,16 @@
 //   setSocket()    the corded mower: plug it in at a socket (by the house) and its cord trails from there to the handle;
 //                  `clampToCord` keeps it within the cord's reach
 //
-// Its parts are made in builders.ts; each rigid part is one merged mesh (parts.ts), so a mower is about 7 draws.
+//   ride           PHASE 2: a mower you ride (tractor, zero-turns, stand-on, Cloud Nine, batwing) also has its seat, its
+//                  controls (a steering wheel, or two levers) and the parts that move with them: riding.ts drives it
+//                  (`RidingMower`, the contract's `Driven`) and rider.ts sits the body on it
+//
+// Its parts are made in builders.ts (walk-behinds) and riders.ts (ridden ones); each rigid part is one merged mesh
+// (parts.ts), so a mower is about 7 draws.
 // ============================================================================
 import * as THREE from 'three';
 import type { OwnedMower } from '../contracts';
-import { MOWER_MATERIAL } from './parts';
+import { GLASS_MATERIAL, MOWER_MATERIAL } from './parts';
 import type { MowerStats } from './upgrades';
 
 /** How far ahead of the one pushing it the mower's middle rolls (metres): as today (mower.ts HANDLE_REACH). */
@@ -51,6 +56,55 @@ export const BASE_GRIP: GripSpec = { y: 1.05, z: -0.78, x: 0.2, half: 0.06, radi
 /** A part that turns as it rolls: a wheel, or the reel mower's reel (geared up: `gear` turns per wheel turn). */
 export interface Roller { readonly obj: THREE.Object3D; readonly radius: number; readonly gear: number }
 
+/**
+ * HOW A RIDDEN MOWER (or the pickup) IS SAT ON AND STEERED, in its own frame (+z ahead, x across, y up, metres; the
+ * middle of the machine on the ground at 0, 0, 0). rider.ts reads it to place the body; riding.ts to steer and cut.
+ */
+export interface RideSpec {
+  /** Car steering (a wheel: tractors, the batwing, the pickup) or two lap levers (zero-turns, the stand-on). */
+  readonly steering: 'wheel' | 'levers';
+  /** Sat on a seat, or stood on a platform (the stand-on). */
+  readonly stance: 'sit' | 'stand';
+  /**
+   * Where the hips rest (sit: the cushion's top under the hips; GDM's `seatFor` takes the body back and down onto it) or
+   * the platform's top under the feet (stand).
+   */
+  readonly seat: readonly [number, number, number];
+  /** The steering wheel: its middle, radius, rim thickness (radius), its tilt (radians back from upright), and how far
+   *  it turns at full lock (radians each way). */
+  readonly wheel?: { readonly centre: readonly [number, number, number]; readonly radius: number; readonly rim: number; readonly tilt: number; readonly lock: number };
+  /** The two levers: each grip's middle at rest (the left one's at +x; the right one mirrored), its half length along x,
+   *  thickness, and where the lever pivots (y, z: it swings forward and back round x there). */
+  readonly levers?: { readonly grip: readonly [number, number, number]; readonly half: number; readonly radius: number; readonly pivot: readonly [number, number] };
+  /** Where you get on and off (on its left, by the seat). */
+  readonly door: readonly [number, number];
+  /** Front axle to back axle (car steering), and the drive wheels' track (levers), metres. */
+  readonly wheelbase: number;
+  readonly track: number;
+  /** The cutting deck's middle (z ahead of the machine's middle) and width; no deck (the pickup): width 0. */
+  readonly deckZ: number;
+  readonly deckWidth: number;
+  /** Its size on a trailer (metres). */
+  readonly length: number;
+  readonly width: number;
+}
+
+/** The parts of a ridden machine that move with its controls (the model turns them; riding.ts says how far). */
+export interface RideParts {
+  readonly spec: RideSpec;
+  /** The front wheels' pivots (car steering: turned round y), or the zero-turn's swivelling casters (they trail). */
+  readonly steerPivots: readonly THREE.Object3D[];
+  readonly casters: readonly THREE.Object3D[];
+  /** The steering wheel (turned round its own z, which points along its column), and the two levers (round x). */
+  readonly wheel?: THREE.Object3D;
+  readonly levers?: readonly [THREE.Object3D, THREE.Object3D];
+  /** Wheels on each side (levers: they turn at their own side's speed when it spins on the spot), left (+x) first. */
+  readonly leftWheels: readonly Roller[];
+  readonly rightWheels: readonly Roller[];
+  /** The batwing's two folding wings (turned round z at their hinge: 0 down to mow, 1 folded up). */
+  readonly wings?: readonly [THREE.Object3D, THREE.Object3D];
+}
+
 /** What a builder (builders.ts) hands the model. */
 export interface ModelParts {
   readonly root: THREE.Group;
@@ -62,6 +116,8 @@ export interface ModelParts {
   readonly grip: GripSpec;
   /** The corded mower: where its cord comes off the handle (own frame). */
   readonly cordPlug?: readonly [number, number, number];
+  /** A ridden mower: its seat and controls (riders.ts). Walk-behinds leave it out. */
+  readonly ride?: RideParts;
 }
 
 /** How fast the blade is drawn spinning (radians a second: far slower than a real blade, which would only flicker). */
@@ -80,6 +136,8 @@ export class MowerModel {
   x = 0; z = 0; yaw = 0;
   /** Who is pushing it ('' nobody). */
   pushedBy = '';
+  /** On a trailer (vehicles/trailer.ts carries it: the game must not push or place it then). */
+  carried = false;
   /** Where its blade was last frame (to cut what it swept). */
   lastX = 0; lastZ = 0;
   /** Its engine / motor runs (and its blade spins): on while pushed, unless set otherwise. */
@@ -93,6 +151,8 @@ export class MowerModel {
   private readonly cordPlug?: readonly [number, number, number];
   private socket: { x: number; y: number; z: number } | null = null;
   private cord: THREE.Line | null = null;
+  /** A ridden mower's seat and controls (riding.ts `RidingMower` drives it); undefined for a walk-behind. */
+  readonly ride?: RideParts;
 
   constructor(
     /** Which owned mower this is (its uid; the record is swapped for the new one when it is upgraded), and its numbers now. */
@@ -109,6 +169,7 @@ export class MowerModel {
     if (this.engine) this.engineHome.copy(this.engine.position);
     this.grip = parts.grip;
     this.cordPlug = parts.cordPlug;
+    this.ride = parts.ride;
   }
 
   /** Is its engine running (and its blade spinning)? */
@@ -119,7 +180,8 @@ export class MowerModel {
     const rolled = Math.hypot(x - this.x, z - this.z);
     // (rolling forward or back: the wheels turn that way; a jump of more than 2 m is a move, not a roll)
     const way = Math.sin(this.yaw) * (x - this.x) + Math.cos(this.yaw) * (z - this.z) >= 0 ? 1 : -1;
-    if (rolled < 2) for (const r of this.rollers) r.obj.rotation.x += (way * rolled * r.gear) / r.radius;
+    // (a ridden mower's wheels are turned by riding.ts, each side at its own speed: a zero-turn spins them apart)
+    if (rolled < 2 && !this.ride) for (const r of this.rollers) r.obj.rotation.x += (way * rolled * r.gear) / r.radius;
     this.x = x; this.z = z; this.yaw = yaw; this.groundY = groundY;
     this.root.position.set(x, groundY, z);
     this.root.rotation.set(0, yaw, 0);
@@ -225,7 +287,7 @@ export class MowerModel {
     this.root.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Line) {
         o.geometry.dispose();
-        if (o.material !== MOWER_MATERIAL && o.material !== CORD_MATERIAL) (o.material as THREE.Material).dispose();
+        if (o.material !== MOWER_MATERIAL && o.material !== CORD_MATERIAL && o.material !== GLASS_MATERIAL) (o.material as THREE.Material).dispose();
       }
     });
   }
