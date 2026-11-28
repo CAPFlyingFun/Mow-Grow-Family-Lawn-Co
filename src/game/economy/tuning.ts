@@ -68,6 +68,48 @@ export const TUNING = {
   /** Tip, as a share of the price, by stars (brief: 0 % at 3★ up to 25 % at 5★). */
   tipShare: { 1: 0, 2: 0, 3: 0, 4: 0.12, 5: 0.25 } as Readonly<Record<number, number>>,
 
+  // ---- FLYERS (Phase 2; GAME_DESIGN.md 5: "customers come from door-knocking and flyers early") ----
+  // A stack is printed from the 📱 phone's Money tab; one goes in a neighbour's mailbox (FLYER at the mailbox), and they
+  // may phone with an offer a game day or two later. Every number here is A GUESS FOR JOSHUA TO TUNE on his phone:
+  // "flyers are too cheap" is `packPrice`, "nobody calls" is `callChance`.
+  flyers: {
+    /** How many in a stack, and what a stack costs (a guess: 50 for $15, about a real print shop's 30 cents each). */
+    packSize: 50,
+    packPrice: 15,
+    /** How close to a mailbox (metres) the FLYER prompt shows (a mailbox stands ~2 m from the KNOCK spot: the nearer wins). */
+    reach: 1.6,
+    /** The chance a flyer brings a call, with no reputation yet; each star above 3 adds `perStar`; kept within min..max. */
+    callChance: 0.45,
+    perStar: 0.08,
+    minChance: 0.2,
+    maxChance: 0.8,
+    /** When they call: this many game hours after the flyer, at random between the two ("within a game day or two"). */
+    callAfter: [6, 40] as readonly [number, number],
+    /** A mailbox that already has your flyer can have another only after this many game hours (3 days). */
+    againAfter: 72,
+  },
+
+  // ---- CALLS ON THE 📱 PHONE (Phase 2): customers phoning with offers. Guesses to tune, like the flyers. ----
+  calls: {
+    /** Phones ring only in the daytime, between these hours (a call due at night rings the next morning). */
+    dayFrom: 8,
+    dayTo: 19,
+    /** A call waits this many game hours after it rings (a voicemail), then it is missed. No penalty: Joshua's rule is
+     *  that declining costs nothing but the job (2026-11-28), and a missed call is the same. Time away never counts:
+     *  a call that comes while the game is closed rings when it opens. */
+    waitHours: 36,
+    /** WORD OF MOUTH: after a paid job of these stars, the chance the nearest neighbour who is not a customer yet calls
+     *  (within `wordReach` metres), some game hours later. */
+    wordChance: { 4: 0.25, 5: 0.45 } as Readonly<Record<number, number>>,
+    wordReach: 150,
+    wordAfter: [3, 20] as readonly [number, number],
+    /** GOOD GRADES: after a 5★ job, the chance the customer phones to book next week's mow there and then (a regular). */
+    regularChance: 0.35,
+    regularAfter: [2, 12] as readonly [number, number],
+    /** The phone's call list keeps this many answered or missed calls (the newest). */
+    keep: 20,
+  },
+
   // ---- THE CLOCK (GAME_DESIGN.md 6) ----
   clock: {
     /** Game hours for each real second: Fast (1 game hour a real minute: a 24-minute day), Relaxed (a 60-minute day),
@@ -91,6 +133,8 @@ export const TUNING = {
     clockEverySeconds: 15,
     /** The money's ledger keeps this many latest entries. */
     ledgerEntries: 50,
+    /** The money in and out of each game day is kept this many days (the phone's "this week" needs 7). */
+    daysKept: 14,
   },
 } as const;
 

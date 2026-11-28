@@ -35,6 +35,11 @@
 //
 // Saved under 'jobs': each customer's record, whether the tutorial is done, the latest stars. A job half done when
 // the game closes starts again as due (the grass's own cut state is E's).
+//
+// PHASE 2 (the 📱 business phone, 2026-11-28): the 📋 list became the phone's Jobs tab, and customers can also be won
+// by PHONE (calls.ts: a flyer in their mailbox, or word of mouth after a good job): `winByCall` does what a "yes" at
+// the door does. A regular who loved a 5★ job may phone to book next week there and then: `bookAhead` accepts next
+// week's job early, so it never comes as an offer. Nothing in the 'jobs' save changed shape for this.
 // ============================================================================
 
 import type { Clock, LawnPatch, Lot, SaveStore, Wallet } from '../contracts';
@@ -64,6 +69,8 @@ export interface CustomerView {
   readonly area: number;
   /** Mowing it now would be paid for (or is the couple's own): false shows "not booked". */
   readonly booked: boolean;
+  /** Next week's mow is booked already (a regular who phoned ahead after a 5★ job: calls.ts). */
+  readonly bookedAhead: boolean;
 }
 
 /** A finished job (for the job-done card). */
@@ -82,8 +89,17 @@ export interface JobResult {
   readonly dropped: boolean;
 }
 
-/** A prompt the game can show at a spot (GDM's prompt button). */
-export interface EconomyPrompt { readonly kind: 'knock'; readonly lotId: string; readonly label: string }
+/**
+ * A prompt the game can show at a spot (GDM's prompt button): KNOCK at a neighbour's door, or (Phase 2) FLYER at
+ * their mailbox (calls.ts). `metres`: how far the spot is, so the nearer of two wins (a mailbox stands ~2 m from the
+ * door's spot by the driveway).
+ */
+export interface EconomyPrompt {
+  readonly kind: 'knock' | 'flyer';
+  readonly lotId: string;
+  readonly label: string;
+  readonly metres?: number;
+}
 
 export type KnockResult = 'won' | 'refused' | 'tomorrow' | 'notYet' | 'already';
 
@@ -98,7 +114,10 @@ interface CustomerSave {
   /** The game day of the last "no" (null: none). */
   knockFailDay: number | null;
 }
-interface JobsSave { customers: Record<string, CustomerSave>; tutorialDone: boolean; recent: number[] }
+/** One finished job, kept for the phone's Jobs tab ("done: ⭐⭐⭐⭐, paid $27 + $4"). New in Phase 2. */
+export interface JobRecord { readonly lotId: string; readonly owner: string; readonly stars: number; readonly pay: number; readonly tip: number; readonly at: number }
+/** `history` is new in Phase 2: a Phase 1 save has none (the list starts from the next job). */
+interface JobsSave { customers: Record<string, CustomerSave>; tutorialDone: boolean; recent: number[]; history?: JobRecord[] }
 
 /** While a job is being done (not saved). */
 interface Run { seconds: number; idle: number; lastCov: number; damage: number }
@@ -143,6 +162,7 @@ export class Jobs {
   private readonly customers = new Map<string, Customer>();
   private tutorialDone = false;
   private recent: number[] = [];
+  private history: JobRecord[] = [];
   private readonly listeners: (() => void)[] = [];
   private readonly finishedListeners: ((r: JobResult) => void)[] = [];
   private pollIn = 0;
@@ -167,11 +187,12 @@ export class Jobs {
     o.save.register<JobsSave>('jobs', () => {
       const customers: Record<string, CustomerSave> = { ...kept };
       for (const [id, c] of this.customers) customers[id] = c.rec;
-      return { customers, tutorialDone: this.tutorialDone, recent: this.recent };
+      return { customers, tutorialDone: this.tutorialDone, recent: this.recent, history: this.history };
     }, (d) => {
       kept = d && typeof d.customers === 'object' && d.customers ? { ...d.customers } : {};
       this.tutorialDone = !!d?.tutorialDone || !this.home; // (no home lot: no tutorial to do)
       this.recent = Array.isArray(d?.recent) ? d.recent.filter((s) => Number.isFinite(s)).slice(-RECENT_KEPT) : [];
+      this.history = Array.isArray(d?.history) ? d.history.filter((h) => h && typeof h.lotId === 'string' && Number.isFinite(h.at)).slice(-RECENT_KEPT) : [];
       for (const [id, c] of this.customers) {
         const s = kept[id];
         c.rec = s ? { ...fresh(c.lot, o.clock.hours), ...s } : fresh(c.lot, o.clock.hours);
@@ -203,10 +224,19 @@ export class Jobs {
       lotId: c.lot.id, owner: c.lot.owner, isHome: c.lot.kind === 'home', price: c.price, state: this.stateOf(c),
       dueAt: c.rec.dueAt, lastStars: c.rec.lastStars, jobs: c.rec.jobs, progress: c.cov, mowable: c.patches.length > 0,
       area: Math.round(c.areas || c.lot.lawnArea), booked: c.rec.won && c.rec.accepted && this.o.clock.hours >= c.rec.dueAt,
+      bookedAhead: c.rec.won && c.rec.accepted && c.lot.kind !== 'home' && this.o.clock.hours < c.rec.dueAt && !c.run,
     })).sort((a, b) => order[a.state] - order[b.state] || a.dueAt - b.dueAt || (a.isHome ? -1 : b.isHome ? 1 : 0));
   }
 
   view(lotId: string): CustomerView | null { return this.list().find((v) => v.lotId === lotId) ?? null; }
+
+  /** The latest finished jobs, oldest first (Phase 2: the phone's Jobs tab). */
+  get recentJobs(): readonly JobRecord[] { return this.history; }
+  /** A lot's latest finished job, if any is kept. */
+  lastJob(lotId: string): JobRecord | null {
+    for (let i = this.history.length - 1; i >= 0; i--) if (this.history[i].lotId === lotId) return this.history[i];
+    return null;
+  }
 
   /** Told when anything in the list changes (a state, a knock). */
   onChange(fn: () => void): void { this.listeners.push(fn); }
@@ -253,11 +283,13 @@ export class Jobs {
       if (c.last === 'done' && (now === 'due' || now === 'offer')) nowDue.push(c);
       if (c.last !== now) { changed = true; c.last = now; }
     }
+    // (Phase 2: the offers live in the 📱 phone's Jobs tab, which took over Phase 1's 📋 list)
     if (nowDue.length === 1) {
       const c = nowDue[0];
       this.o.notice(c.lot.kind === 'home' ? '🌱 Your own lawn is due again'
-        : `📋 ${c.lot.owner} would like their lawn mowed ($${c.price}): accept it in 📋`);
-    } else if (nowDue.length > 1) this.o.notice(`📋 ${nowDue.length} lawns are due: see the offers in 📋`);
+        : c.rec.accepted ? `✅ ${possessive(c.lot.owner)} lawn is due: booked already, $${c.price}`
+          : `📱 ${c.lot.owner} would like their lawn mowed ($${c.price}): accept it on the phone`);
+    } else if (nowDue.length > 1) this.o.notice(`📱 ${nowDue.length} lawns are due: see the offers on the phone`);
     if (changed) this.changed();
   }
 
@@ -354,6 +386,9 @@ export class Jobs {
         c.rec.knockFailDay = this.o.clock.day;
       }
     }
+    // (kept for the phone's Jobs tab: the couple's own too, unpaid)
+    this.history.push({ lotId: c.lot.id, owner: c.lot.owner, stars: grade.stars, pay, tip, at: now });
+    if (this.history.length > RECENT_KEPT) this.history.splice(0, this.history.length - RECENT_KEPT);
     this.o.save.dirty();
     const result: JobResult = { lotId: c.lot.id, owner: c.lot.owner, isHome, grade, price: isHome ? 0 : c.price, pay, tip, seconds: r.seconds, damage: r.damage, dropped };
     for (const fn of this.finishedListeners) fn(result);
@@ -387,10 +422,60 @@ export class Jobs {
       const d = Math.hypot(c.lot.entry.x - x, c.lot.entry.z - z);
       if (d <= bestD) { bestD = d; best = c; }
     }
-    return best ? { kind: 'knock', lotId: best.lot.id, label: 'KNOCK' } : null;
+    return best ? { kind: 'knock', lotId: best.lot.id, label: 'KNOCK', metres: bestD } : null;
   }
 
-  /** Do what a prompt says. */
+  // ---------------------------------------------------------------------------------------------- calls (Phase 2)
+  // The 📱 phone's calls (calls.ts) win customers and book jobs the way a knock does, through these.
+
+  /** The lot, if it is on the street. */
+  lot(lotId: string): Lot | null { return this.customers.get(lotId)?.lot ?? null; }
+
+  /** Not a customer (yet, or any more): a flyer can go in their mailbox, and they may phone. */
+  isProspect(lotId: string): boolean { const c = this.customers.get(lotId); return !!c && !c.rec.won; }
+
+  /** The price of a lot's lawn (whole dollars). */
+  priceOf(lotId: string): number { return this.customers.get(lotId)?.price ?? 0; }
+
+  /**
+   * A NEIGHBOUR PHONED WITH AN OFFER AND IT WAS ACCEPTED (a flyer, or word of mouth): they are a customer now and the
+   * first mow is booked and due at once, just as if they had said yes at the door. False if they are one already.
+   */
+  winByCall(lotId: string): boolean {
+    const c = this.customers.get(lotId);
+    if (!c || c.rec.won) return false;
+    c.rec.won = true;
+    c.rec.accepted = true;
+    c.rec.dueAt = this.o.clock.hours;
+    c.rec.knockFailDay = null;
+    c.baseline = null;
+    this.o.notice(`🤝 ${c.lot.owner}: booked! First mow $${c.price} (📱 Jobs)`);
+    this.o.save.dirty();
+    this.changed();
+    return true;
+  }
+
+  /**
+   * A REGULAR PHONED TO BOOK NEXT WEEK NOW (after a 5★ job) and it was accepted: next week's mow is booked already, so
+   * it never comes as an offer. Only while their lawn is done and waiting (not the couple's own, which needs no booking).
+   */
+  bookAhead(lotId: string): boolean {
+    const c = this.customers.get(lotId);
+    if (!c || !c.rec.won || c.lot.kind === 'home' || this.stateOf(c) !== 'done' || c.rec.accepted) return false;
+    c.rec.accepted = true;
+    this.o.notice(`✅ ${possessive(c.lot.owner)} next mow is booked (Day ${Math.floor(c.rec.dueAt / 24) + 1}, $${c.price})`);
+    this.o.save.dirty();
+    this.changed();
+    return true;
+  }
+
+  /** Their next mow is waiting to be booked ahead (a regular's call makes sense now). */
+  canBookAhead(lotId: string): boolean {
+    const c = this.customers.get(lotId);
+    return !!c && c.rec.won && c.lot.kind !== 'home' && this.stateOf(c) === 'done' && !c.rec.accepted;
+  }
+
+  /** Do what a prompt says (a knock; FLYER prompts are the calls' own: economy.ts sends them there). */
   act(p: EconomyPrompt): void { if (p.kind === 'knock') this.knock(p.lotId); }
 
   /** Knock on a neighbour's door. */
@@ -407,7 +492,7 @@ export class Jobs {
       c.rec.dueAt = this.o.clock.hours; // (due now: their first mow)
       c.rec.knockFailDay = null;
       c.baseline = null;
-      this.o.notice(`🤝 ${who} said yes! First mow booked, $${c.price} (📋)`);
+      this.o.notice(`🤝 ${who} said yes! First mow booked, $${c.price} (📱 Jobs)`);
       this.o.save.dirty();
       this.changed();
       return 'won';

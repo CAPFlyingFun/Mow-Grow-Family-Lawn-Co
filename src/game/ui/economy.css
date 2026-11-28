@@ -7,11 +7,13 @@
    which `.gd-hud` sets for everything inside it.
 
    Where they start (Settings -> Edit controls moves and sizes each of them; its saved place then wins):
-     📋 button     top middle, left of the money        the clock   top middle, right of the money
-     job list      under the 📋 button                  job card    top middle, under the yard banner
+     📱 button     top middle, left of the money        the clock   top middle, right of the money
+     the phone     phone.css                            job card    top middle, under the yard banner
+   Phase 2 (2026-11-28): the 📋 button and its job list became the 📱 phone (phoneUi.ts, phone.css); the job rows and
+   the ACCEPT / DECLINE pills below are the phone's lists now, kept here as they were.
    ============================================================================ */
 
-/* ---- the round 📋 button (GDM's .gd-button look) ---- */
+/* ---- the round buttons (GDM's .gd-button look): the 📱, the phone's ✕, the map's + − ⌖ ---- */
 .gd-hud .mg-btn {
   display: flex; align-items: center; justify-content: center;
   border: 2px solid var(--line); border-radius: 50%;
@@ -21,12 +23,13 @@
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 .gd-hud .mg-btn.is-on { background: rgba(94, 232, 200, 0.35); border-color: var(--teal); }
-.gd-hud .mg-jobs-btn {
+/* the 📱 button: where Phase 1's 📋 was */
+.gd-hud .mg-phone-btn {
   position: absolute; top: calc(var(--safe-top) + 8px); left: calc(50% - 128px);
   width: 44px; height: 44px; padding: 0; font-size: 20px;
 }
-/* (a dot on the button when a lawn is due and the list is shut) */
-.gd-hud .mg-jobs-btn .mg-dot {
+/* (a dot on the button: offers and calls waiting for an answer) */
+.gd-hud .mg-phone-btn .mg-dot {
   position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box;
   border-radius: 8px; background: var(--gold); color: #10182a; font-size: 10px; line-height: 16px; text-align: center;
 }
@@ -50,15 +53,6 @@
 .gd-hud .mg-panel h2.mg-part { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(94, 232, 200, 0.25); }
 .gd-hud .mg-panel .mg-note { display: block; margin: 2px 0 4px; font-size: 10px; line-height: 1.3; opacity: 0.6; }
 
-/* the job list: under the 📋 button, scrolling past the screen's height as GDM's Settings does */
-.gd-hud .mg-jobs {
-  top: calc(var(--safe-top) + 60px); left: calc(50% - 150px); width: 300px;
-  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 76px);
-  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
-}
-.gd-hud .mg-jobs .mg-close {
-  position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; font-size: 14px; padding: 0;
-}
 .gd-hud .mg-job {
   display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; align-items: baseline;
   padding: 6px 0; border-top: 1px solid rgba(94, 232, 200, 0.15); font-size: 13px;
@@ -72,8 +66,9 @@
 /* an offer's two answers: pills in GDM's button look */
 .gd-hud .mg-offer { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 4px; }
 .gd-hud .mg-pill {
-  flex: 1; min-height: 32px; border: 2px solid var(--line); border-radius: 16px; background: var(--navy);
-  color: var(--text); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; touch-action: none;
+  flex: 1; min-height: 44px; border: 2px solid var(--line); border-radius: 22px; background: var(--navy);
+  color: var(--text); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+  touch-action: pan-y; /* (a thumb landing on it may scroll the list: the tap is answered on lifting, dom.ts tapInList) */
 }
 .gd-hud .mg-pill.is-yes { border-color: var(--teal); background: rgba(94, 232, 200, 0.28); }
 .gd-hud .mg-ledger { margin: 0; padding: 0; list-style: none; font-size: 11px; }
@@ -91,4 +86,4 @@
 .gd-hud .mg-jobcard .mg-lines { margin-top: 4px; font-size: 11px; line-height: 1.4; opacity: 0.75; }
 
 /* (shown only when needed in play; always while Settings -> Edit controls places them: GDM's hud.css does the same) */
-.gd-hud.is-editing .mg-jobs[hidden], .gd-hud.is-editing .mg-jobcard[hidden] { display: block !important; }
+.gd-hud.is-editing .mg-jobcard[hidden] { display: block !important; }
