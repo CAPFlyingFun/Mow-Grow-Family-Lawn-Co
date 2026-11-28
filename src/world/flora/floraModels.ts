@@ -9,13 +9,19 @@
 // its bush (as our hedge hibiscus and shrubs), its broadleaf (grown into plumeria and monkeypod), and its LEAF PICTURE
 // drawn in code with the "no black edges" fix (see `leafPicture`).
 // CHANGED FOR THIS GAME:
-//   * Wailua's yard plants instead of the island's forest: COCONUT palm, PLUMERIA (forked grey limbs, leaf rosettes and
-//     white-and-yellow flowers at their tips), MONKEYPOD (a short trunk and wide limbs under a broad umbrella crown),
-//     HIBISCUS (a bush dotted with red flowers: hedges), TI (a slim cane and a tuft of strap leaves, tinted green or red
-//     per plant), SHRUB (a low green bush), FLOWERS (a bedding clump of mixed colours).
+//   * Wailua's yard plants instead of the island's forest (Joshua, 2026-11-28: "Yeah, lot of tropical 🌴 plants 🪴"):
+//       trees    COCONUT palm, PLUMERIA (forked grey limbs, leaf rosettes and white-and-yellow flowers at their tips),
+//                MONKEYPOD (wide limbs under a broad umbrella crown), BREADFRUIT (big lobed leaves, a round crown),
+//                PANDANUS (a leaning trunk on stilt roots, tufts of long strap leaves), FAN PALM (pleated half-round
+//                leaves), ARECA palms (a clump of slim yellow-green stems with feathery fronds)
+//       clumps   BANANA (soft stems, big torn paddle leaves), HELICONIA (paddles and hanging red-and-yellow "lobster
+//                claws"), BIRD OF PARADISE (upright blue-green paddles, orange-and-blue flowers held level)
+//       hedges   HIBISCUS (dotted with red flowers), BOUGAINVILLEA (magenta, or orange: two looks of one model)
+//       beds     TI (a slim cane and strap leaves, tinted green or red per plant), CROTON (bright mixed leaves),
+//                GINGER and ANTHURIUM (glossy heart leaves, red flowers), SHRUB (a low green bush), FLOWERS
 //   * ONE PICTURE FOR EVERYTHING, bark included (GDM's bark was two photos and a code-drawn palm bark, each its own
 //     material): leaves, flowers and both barks share one 1024 x 1024 picture, so every kind is ONE model with ONE
-//     material, and each kind is ONE draw for all its plants. Trunks no longer repeat their bark round and up (a
+//     material, and kinds can share ONE draw for all their plants (flora.ts GROUPS). Trunks no longer repeat their bark round and up (a
 //     picture shared this way cannot repeat), so the barks are drawn with many rings and streaks instead.
 //   * Lit with MeshLambertMaterial (cheaper than GDM's MeshStandardMaterial on a phone; flora.ts).
 //
@@ -24,22 +30,38 @@
 // hedges; the small plants have no far model (they are simply not drawn far off).
 // ============================================================================
 import * as THREE from 'three';
-import { rng, type FloraKind } from './floraPlan';
+import { rng, type FloraKind, type Plant } from './floraPlan';
 
-/** Where each part is in the one picture (u0, v0, u1, v1; v up). The bottom quarter is the two barks, solid. */
+/**
+ * Where each part is in the one picture (u0, v0, u1, v1; v up). Laid out in 256-pixel squares and 128-pixel bands;
+ * the bottom band is the two barks, solid.
+ */
 export const ATLAS = {
-  clump: [0, 0.5, 0.5, 1],         // a leafy clump (shrubs)
-  hibiscus: [0.5, 0.75, 0.75, 1],  // glossy leaves dotted with red hibiscus flowers
-  plumeria: [0.75, 0.75, 1, 1],    // a rosette of long plumeria leaves round a bunch of white-and-yellow flowers
-  flowers: [0.5, 0.5, 0.75, 0.75], // a bedding clump of mixed flowers
-  monkey: [0.75, 0.5, 1, 0.75],    // fine monkeypod leaflets, dense and round
-  frond: [0, 0.375, 1, 0.5],       // a coconut frond along the band
-  ti: [0, 0.25, 0.75, 0.375],      // one pale strap leaf (coloured by each plant's tint)
+  clump: [0, 0.75, 0.25, 1],          // a leafy clump (shrubs)
+  croton: [0.25, 0.75, 0.5, 1],       // croton: broad leaves in yellow, orange, red and green
+  bougainMagenta: [0, 0.5, 0.125, 0.75],   // bougainvillea, magenta (half a square each: drawn squeezed, shown square)
+  bougainOrange: [0.125, 0.5, 0.25, 0.75], // bougainvillea, orange
+  ginger: [0.25, 0.5, 0.5, 0.75],     // glossy heart leaves and red flowers: anthurium and red ginger, for shady beds
+  hibiscus: [0.5, 0.75, 0.75, 1],     // glossy leaves dotted with red hibiscus flowers
+  plumeria: [0.75, 0.75, 1, 1],       // a rosette of long plumeria leaves round a bunch of white-and-yellow flowers
+  flowers: [0.5, 0.5, 0.75, 0.75],    // a bedding clump of mixed flowers
+  monkey: [0.75, 0.5, 1, 0.75],       // fine monkeypod leaflets, dense and round
+  frond: [0, 0.375, 1, 0.5],          // a coconut frond along the band (areca palms too, tinted)
+  ti: [0, 0.25, 0.5, 0.375],          // one pale strap leaf (coloured by each plant's tint; pandanus too)
+  fan: [0.5, 0.25, 0.75, 0.375],      // a fan palm's pleated half-round leaf
+  breadfruit: [0.75, 0.25, 1, 0.375], // two big lobed breadfruit leaves and a green fruit
+  banana: [0, 0.125, 0.5, 0.25],      // a banana leaf: a long paddle with a midrib and torn edges (heliconia, bird of paradise too)
+  heliFlower: [0.5, 0.125, 0.75, 0.25], // heliconia's hanging red-and-yellow "lobster claws"
+  bopFlower: [0.75, 0.125, 1, 0.25],  // a bird of paradise flower: orange crest, blue tongue, a grey-green beak
   // (the barks: used well inside their halves, so the far-away blurred copies never reach the leaves above them)
-  barkPalm: [0.03, 0.02, 0.47, 0.2],
-  barkGrey: [0.53, 0.02, 0.97, 0.2],
+  barkPalm: [0.03, 0.015, 0.47, 0.1],
+  barkGrey: [0.53, 0.015, 0.97, 0.1],
 } as const;
 type Region = readonly number[];
+
+/** Which model a plant is drawn with: its kind, or the orange bougainvillea. */
+export type ModelId = FloraKind | 'bougainvilleaOrange';
+export function modelOf(p: Plant): ModelId { return p.kind === 'bougainvillea' && p.variant === 1 ? 'bougainvilleaOrange' : p.kind; }
 
 export interface KindModel {
   near: THREE.BufferGeometry;
@@ -88,7 +110,54 @@ export function leafPicture(): THREE.DataTexture {
     return { cx, cy, R };
   };
   // A LEAFY CLUMP (GDM's): a few hundred leaves in a rough round, darker inside
-  round(ATLAS.clump, 520, [26, 44], [7, 11], ['#2f5a1f', '#3b6b25', '#4a7a2c', '#2a4d1b', '#557f30', '#36632a']);
+  round(ATLAS.clump, 300, [14, 24], [4, 6], ['#2f5a1f', '#3b6b25', '#4a7a2c', '#2a4d1b', '#557f30', '#36632a']);
+  // CROTON: broad pointed leaves, each its own bright mix, veined yellow
+  {
+    const b = box(ATLAS.croton), cx = b.x + b.w / 2, cy = b.y + b.h / 2, R = b.w * 0.44;
+    for (let i = 0; i < 110; i++) {
+      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * R;
+      leaf(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 26 + rand() * 18, 8 + rand() * 4, rand() * Math.PI * 2,
+        pick(['#e8b21a', '#d8501e', '#b8202a', '#3a6a24', '#c87a1a', '#7a2a3a', '#5a8a2a']), 'rgba(255,220,80,0.8)');
+    }
+  }
+  // BOUGAINVILLEA: small leaves under masses of papery bracts, magenta in one half, orange in the other (each half is
+  // drawn squeezed sideways, as it is shown stretched back to a square on its card)
+  for (const [r, colours] of [[ATLAS.bougainMagenta, ['#d0157a', '#e0288e', '#b80f6a', '#f04aa0']], [ATLAS.bougainOrange, ['#f07a1e', '#f59a2a', '#e0601a', '#f6b04a']]] as const) {
+    const b = box(r);
+    g.save(); g.translate(b.x, b.y); g.scale(0.5, 1);
+    const cx = b.h / 2, cy = b.h / 2, R = b.h * 0.45;
+    for (let i = 0; i < 220; i++) {
+      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * R;
+      leaf(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 12 + rand() * 8, 4 + rand() * 2, rand() * Math.PI * 2, pick(['#2f5a1f', '#3b6b25', '#2a4d1b']));
+    }
+    for (let i = 0; i < 160; i++) {
+      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * R * 0.95;
+      g.fillStyle = pick(colours);
+      g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 4 + rand() * 4, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+  // GINGER AND ANTHURIUM: glossy heart-shaped dark leaves, red waxy spathes with a yellow spike, red ginger cones
+  {
+    const b = box(ATLAS.ginger), cx = b.x + b.w / 2, cy = b.y + b.h / 2, R = b.w * 0.44;
+    const heart = (x: number, y: number, r: number, colour: string, ang: number) => {
+      g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = colour;
+      g.beginPath(); g.moveTo(0, r);
+      g.bezierCurveTo(-r * 1.2, r * 0.2, -r * 0.8, -r * 0.9, 0, -r * 0.4);
+      g.bezierCurveTo(r * 0.8, -r * 0.9, r * 1.2, r * 0.2, 0, r); g.fill();
+      g.restore();
+    };
+    for (let i = 0; i < 40; i++) {
+      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * R;
+      heart(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 18 + rand() * 10, pick(['#1f4a1c', '#245522', '#2c5e26']), rand() * 6.28);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * R * 0.8, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      if (i % 3 === 2) { g.fillStyle = '#c81e2e'; g.beginPath(); g.ellipse(x, y, 6, 15, rand(), 0, Math.PI * 2); g.fill(); continue; }
+      heart(x, y, 12 + rand() * 4, pick(['#e0182a', '#d8102a', '#f0405a']), rand() * 6.28);
+      g.fillStyle = '#f2d24a'; g.fillRect(x - 1.5, y - 8, 3, 12);
+    }
+  }
   // HIBISCUS: glossy dark leaves, then a dozen big red, coral and pink flowers with a yellow stamen
   {
     const c = round(ATLAS.hibiscus, 300, [16, 26], [6, 9], ['#1f4a1c', '#2a5a22', '#336b28', '#244f1e']);
@@ -148,9 +217,82 @@ export function leafPicture(): THREE.DataTexture {
       g.beginPath(); g.moveTo(x0 + len * t, y0); g.lineTo(x0 + len * (t + 0.05), y0 + s * wid * 0.7); g.stroke();
     }
   }
-  // THE BARKS (solid, the whole bottom quarter): a coconut's grey-brown rings, and a smooth grey with streaks
+  // A FAN PALM LEAF: a half round of narrow pleats from one point, split at the tips
   {
-    const palm = box([0, 0, 0.5, 0.25]), rings = 28;
+    const b = box(ATLAS.fan), cx = b.x + b.w / 2, cy = b.y + b.h - 2, R = b.h - 6;
+    for (let i = 0; i <= 36; i++) {
+      const a = Math.PI + (i / 36) * Math.PI;
+      g.strokeStyle = i % 2 ? '#3f7a2a' : '#4f8a34'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * R * (0.92 + rand() * 0.08), cy + Math.sin(a) * R * (0.92 + rand() * 0.08)); g.stroke();
+    }
+    g.fillStyle = '#3a7026';
+    g.beginPath(); g.arc(cx, cy, R * 0.72, Math.PI, 2 * Math.PI); g.fill();
+  }
+  // BREADFRUIT: two big deeply lobed leaves side by side, a round green fruit between them
+  {
+    const b = box(ATLAS.breadfruit);
+    const lobed = (x: number, y: number, len: number, colour: string) => {
+      g.fillStyle = colour;
+      g.beginPath(); g.ellipse(x, y, len * 0.18, len * 0.5, 0, 0, Math.PI * 2); g.fill();
+      for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) {
+        const yy = y - len * 0.3 + k * len * 0.25;
+        g.beginPath(); g.ellipse(x + sd * len * 0.22, yy, len * 0.17, len * 0.08, sd * 0.5, 0, Math.PI * 2); g.fill();
+      }
+      g.strokeStyle = 'rgba(210,230,150,0.6)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, y + len * 0.5); g.lineTo(x, y - len * 0.45); g.stroke();
+    };
+    lobed(b.x + b.w * 0.27, b.y + b.h / 2, b.h * 0.95, '#2f6424');
+    lobed(b.x + b.w * 0.73, b.y + b.h / 2, b.h * 0.95, '#3a7028');
+    g.fillStyle = '#8ab040'; g.beginPath(); g.arc(b.x + b.w / 2, b.y + b.h * 0.6, 14, 0, Math.PI * 2); g.fill();
+  }
+  // A BANANA LEAF: a long paddle along the band, a pale midrib, a few tears from the edge toward it
+  {
+    const b = box(ATLAS.banana), y0 = b.y + b.h / 2, x0 = b.x + 4, len = b.w - 10, wid = b.h * 0.44;
+    g.fillStyle = '#4f8f2e';
+    g.beginPath(); g.moveTo(x0, y0);
+    g.bezierCurveTo(x0 + len * 0.1, y0 - wid, x0 + len * 0.85, y0 - wid, x0 + len, y0);
+    g.bezierCurveTo(x0 + len * 0.85, y0 + wid, x0 + len * 0.1, y0 + wid, x0, y0);
+    g.fill();
+    g.strokeStyle = 'rgba(40,80,20,0.35)'; g.lineWidth = 1;
+    for (let x = x0 + 12; x < x0 + len - 10; x += 6) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x + 10, y0 - wid); g.moveTo(x, y0); g.lineTo(x + 10, y0 + wid); g.stroke(); }
+    // (the tears: thin see-through cuts from the edge in)
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2.5;
+    for (let i = 0; i < 9; i++) {
+      const x = x0 + len * (0.2 + rand() * 0.7), sd = rand() < 0.5 ? -1 : 1;
+      g.beginPath(); g.moveTo(x, y0 + sd * wid); g.lineTo(x - 6, y0 + sd * wid * 0.2); g.stroke();
+    }
+    g.restore();
+    g.strokeStyle = '#d8e8a0'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + len * 0.97, y0); g.stroke();
+  }
+  // HELICONIA: a zigzag of red bracts tipped yellow and green, hanging down a stem (the card hangs from its top)
+  {
+    const b = box(ATLAS.heliFlower);
+    for (const cx of [b.x + b.w * 0.3, b.x + b.w * 0.7]) {
+      g.strokeStyle = '#4a7a2a'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(cx, b.y + 4); g.lineTo(cx, b.y + b.h - 6); g.stroke();
+      for (let k = 0; k < 6; k++) {
+        const y = b.y + 12 + k * (b.h - 24) / 6, sd = k % 2 ? 1 : -1;
+        g.fillStyle = '#d8202a';
+        g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + sd * 26, y + 6); g.lineTo(cx, y + 16); g.fill();
+        g.fillStyle = '#f2d02a'; g.beginPath(); g.moveTo(cx + sd * 26, y + 6); g.lineTo(cx + sd * 18, y + 4); g.lineTo(cx + sd * 18, y + 9); g.fill();
+      }
+    }
+  }
+  // A BIRD OF PARADISE FLOWER: a grey-green beak along the band, an orange crest and a blue tongue rising from it
+  {
+    const b = box(ATLAS.bopFlower), y0 = b.y + b.h * 0.7, x0 = b.x + 20;
+    g.fillStyle = '#5a7a4a';
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + b.w * 0.75, y0 - 8); g.lineTo(x0 + b.w * 0.75, y0 + 4); g.closePath(); g.fill();
+    for (let k = 0; k < 4; k++) {
+      g.fillStyle = k === 2 ? '#2a4ad0' : '#f08a1a';
+      g.beginPath(); g.moveTo(x0 + b.w * 0.3 + k * 8, y0 - 6);
+      g.lineTo(x0 + b.w * 0.15 + k * 18, b.y + 10 + k * 4); g.lineTo(x0 + b.w * 0.36 + k * 8, y0 - 6); g.fill();
+    }
+  }
+  // THE BARKS (solid, the whole bottom band): a coconut's grey-brown rings, and a smooth grey with streaks
+  {
+    const palm = box([0, 0, 0.5, 0.125]), rings = 28;
     g.fillStyle = '#6f6455'; g.fillRect(palm.x, palm.y, palm.w, palm.h);
     for (let i = 0; i < rings; i++) {
       const y = palm.y + (i / rings) * palm.h, h = palm.h / rings;
@@ -159,7 +301,7 @@ export function leafPicture(): THREE.DataTexture {
       g.fillStyle = grad; g.fillRect(palm.x, y, palm.w, h);
     }
     for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rand() < 0.5 ? '40,34,28' : '150,140,125'},${0.08 + rand() * 0.1})`; g.fillRect(palm.x + rand() * palm.w, palm.y + rand() * palm.h, 1 + rand() * 6, 1); }
-    const grey = box([0.5, 0, 1, 0.25]);
+    const grey = box([0.5, 0, 1, 0.125]);
     g.fillStyle = '#8a857a'; g.fillRect(grey.x, grey.y, grey.w, grey.h);
     for (let i = 0; i < 1800; i++) {
       g.fillStyle = `rgba(${rand() < 0.5 ? '70,66,58' : '170,165,152'},${0.1 + rand() * 0.15})`;
@@ -330,7 +472,7 @@ function coconut(near: boolean): THREE.BufferGeometry {
  */
 function forking(near: boolean, seed: number, o: {
   forkAt: number; foot: number; limbs: number; levels: number; reach: number; spread: number; rise: number;
-  leaf: Region; cards: number; cardSize: number; cardUp: number; leafTint: number; flat: number;
+  leaf: Region; cards: number; cardSize: number; cardUp: number; leafTint: number; flat: number; aspect?: number;
 }): THREE.BufferGeometry {
   const rand = rng(seed), m = new Mesher();
   const trunk = trunkLine(rand, o.forkAt, o.foot, o.foot * 0.75, near ? 6 : 3, 0.03);
@@ -361,7 +503,7 @@ function forking(near: boolean, seed: number, o: {
     const nrm = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).normalize();
     const at = tip.clone().addScaledVector(nrm, o.cardSize * 0.2).add(new THREE.Vector3(0, o.cardSize * 0.15 * o.flat, 0));
     const up = new THREE.Vector3(rand() - 0.5, 1, rand() - 0.5).normalize();
-    card(m, at, nrm, Math.abs(nrm.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up, o.cardSize * (0.85 + rand() * 0.3), o.cardSize * (0.85 + rand() * 0.3), o.leaf, tint(o.leafTint, 0.22, rand));
+    card(m, at, nrm, Math.abs(nrm.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up, o.cardSize * (0.85 + rand() * 0.3), o.cardSize * (o.aspect ?? 1) * (0.85 + rand() * 0.3), o.leaf, tint(o.leafTint, 0.22, rand));
   }
   return m.build();
 }
@@ -393,19 +535,129 @@ function ti(): THREE.BufferGeometry {
   return m.build();
 }
 
-/** BEDDING FLOWERS: crossed upright cards of the flowers picture and one lying on top, half as tall as wide. */
-function flowers(): THREE.BufferGeometry {
-  const rand = rng(71), m = new Mesher();
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI + rand() * 0.3, nrm = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-    card(m, new THREE.Vector3(0, 0.5, 0), nrm, new THREE.Vector3(0, 1, 0), 1.5, 1, ATLAS.flowers, tint(0xffffff, 0.15, rand));
+/**
+ * A CLUMP OF PADDLE LEAVES: `stems` soft stems (green, from the grey bark tinted) up to `stemH`, each with `leaves`
+ * paddles from region `r` arching out of its top (banana, heliconia); `cards` hanging flower cards (region `flower`).
+ */
+function paddles(near: boolean, seed: number, o: { stems: number; stemH: number; leaves: number; len: number; wid: number; rise: number; droop: number; tint: number; flower?: Region; flowers?: number; flowerSize?: number }): THREE.BufferGeometry {
+  const rand = rng(seed), m = new Mesher(), stemTint = new THREE.Color(0x9ab070);
+  const stems = near ? o.stems : Math.max(1, Math.ceil(o.stems / 2));
+  const tops: THREE.Vector3[] = [];
+  for (let i = 0; i < stems; i++) {
+    const a = rand() * Math.PI * 2, d = i === 0 ? 0 : 0.06 + rand() * 0.08, h = o.stemH * (i === 0 ? 1 : 0.6 + rand() * 0.35);
+    const foot = new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d), top = foot.clone().add(new THREE.Vector3((rand() - 0.5) * 0.04, h, (rand() - 0.5) * 0.04));
+    tube(m, [foot, foot.clone().lerp(top, 0.5), top], [0.035, 0.03, 0.022], near ? 6 : 4, ATLAS.barkGrey, stemTint);
+    tops.push(top);
+    const n = near ? o.leaves : Math.ceil(o.leaves * 0.6);
+    for (let k = 0; k < n; k++) {
+      const la = (k / n) * Math.PI * 2 + rand() * 0.5, rise = o.rise - (k % 3) * 0.15 + (rand() - 0.5) * 0.1;
+      const dir = new THREE.Vector3(Math.cos(la), Math.max(-0.2, Math.min(0.97, rise)), Math.sin(la)).normalize();
+      frond(m, top, dir, o.len * (0.8 + rand() * 0.4), o.wid, o.droop * (0.8 + rand() * 0.4), near ? 6 : 3, ATLAS.banana, tint(o.tint, 0.2, rand));
+    }
   }
-  card(m, new THREE.Vector3(0, 0.75, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), 1.4, 1.4, ATLAS.flowers, WHITE);
+  if (o.flower && near) for (let k = 0; k < (o.flowers ?? 0); k++) {
+    const top = tops[k % tops.length], a = rand() * Math.PI * 2, fs = o.flowerSize ?? 0.15;
+    const nrm = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    card(m, top.clone().add(new THREE.Vector3(Math.cos(a) * 0.05, -fs * 0.3, Math.sin(a) * 0.05)), nrm, new THREE.Vector3(0, 1, 0), fs, fs * 0.5, o.flower, WHITE);
+  }
   return m.build();
 }
 
-/** Every kind's models (made once, when the flora is first drawn: they need the browser's canvas). */
-export function makeFloraModels(): Record<FloraKind, KindModel> {
+/** A BIRD OF PARADISE: a fan of upright paddle leaves on long stalks, two or three flowers held level above them. */
+function birdOfParadise(): THREE.BufferGeometry {
+  const rand = rng(83), m = new Mesher(), base = new THREE.Vector3(0, 0.02, 0);
+  for (let k = 0; k < 11; k++) {
+    const a = (k / 11) * Math.PI * 2 + rand() * 0.4;
+    const dir = new THREE.Vector3(Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35).normalize();
+    frond(m, base, dir, 0.85 + rand() * 0.15, 0.16, 0.12, 5, ATLAS.banana, tint(0xb0c8b8, 0.15, rand));
+  }
+  for (let k = 0; k < 3; k++) {
+    const a = rand() * Math.PI * 2, nrm = new THREE.Vector3(Math.cos(a + Math.PI / 2), 0, Math.sin(a + Math.PI / 2));
+    card(m, new THREE.Vector3(Math.cos(a) * 0.08, 0.92 + rand() * 0.08, Math.sin(a) * 0.08), nrm, new THREE.Vector3(0, 1, 0), 0.32, 0.16, ATLAS.bopFlower, WHITE);
+  }
+  return m.build();
+}
+
+/** CROSSED UPRIGHT CARDS of region `r` (bedding flowers, ginger and anthurium), `n` of them, `w` wide, and one on top. */
+function crossed(seed: number, r: Region, n: number, w: number, top: number): THREE.BufferGeometry {
+  const rand = rng(seed), m = new Mesher();
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI + rand() * 0.3, nrm = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    card(m, new THREE.Vector3(0, 0.5, 0), nrm, new THREE.Vector3(0, 1, 0), w, 1, r, tint(0xffffff, 0.15, rand));
+  }
+  if (top > 0) card(m, new THREE.Vector3(0, 0.75, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), top, top, r, WHITE);
+  return m.build();
+}
+
+/**
+ * A PANDANUS (hala): a leaning trunk on stilt roots, forking near the top into a few short limbs, each ending in a
+ * spiral tuft of long, stiff, drooping strap leaves (the pale ti leaf tinted a dull green).
+ */
+function pandanus(near: boolean): THREE.BufferGeometry {
+  const rand = rng(89), m = new Mesher(), leafTint = new THREE.Color(0x7a9a58);
+  const trunk = trunkLine(rand, 0.6, 0.03, 0.022, near ? 6 : 3, 0.18);
+  tube(m, trunk.pts, trunk.radii, near ? 6 : 4, ATLAS.barkGrey);
+  // the stilt roots: from a little up the trunk down and out to the ground
+  if (near) for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + rand() * 0.4, from = trunk.pts[1].clone().lerp(trunk.pts[0], 0.3);
+    const to = new THREE.Vector3(Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1);
+    tube(m, [from, from.clone().lerp(to, 0.5).add(new THREE.Vector3(Math.cos(a) * 0.02, 0, Math.sin(a) * 0.02)), to], [0.008, 0.007, 0.006], 4, ATLAS.barkGrey);
+  }
+  const top = trunk.pts[trunk.pts.length - 1];
+  const limbs = near ? 3 : 2;
+  for (let i = 0; i < limbs; i++) {
+    const a = (i / limbs) * Math.PI * 2 + rand(), dir = new THREE.Vector3(Math.cos(a), 0.8, Math.sin(a)).normalize();
+    const end = top.clone().addScaledVector(dir, 0.18 + rand() * 0.06);
+    tube(m, [top.clone(), end], [0.018, 0.013], near ? 5 : 4, ATLAS.barkGrey);
+    const n = near ? 16 : 8;
+    for (let k = 0; k < n; k++) {
+      const la = k * 2.4 + rand() * 0.3, rise = 0.6 - (k % 3) * 0.25;
+      const d = new THREE.Vector3(Math.cos(la), Math.max(-0.3, rise), Math.sin(la)).normalize();
+      frond(m, end, d, 0.32 + rand() * 0.08, 0.05, 0.55, near ? 4 : 2, ATLAS.ti, leafTint);
+    }
+  }
+  return m.build();
+}
+
+/** A FAN PALM: a straight ringed trunk and a round crown of pleated fan leaves on stalks. */
+function fanPalm(near: boolean): THREE.BufferGeometry {
+  const rand = rng(97), m = new Mesher();
+  const trunk = trunkLine(rand, 0.72, 0.03, 0.026, near ? 6 : 3, 0.02);
+  tube(m, trunk.pts, trunk.radii, near ? 7 : 5, ATLAS.barkPalm);
+  const top = trunk.pts[trunk.pts.length - 1];
+  const n = near ? 16 : 9;
+  for (let k = 0; k < n; k++) {
+    const a = k * 2.4 + rand() * 0.3, rise = 0.75 - (k % 3) * 0.4 + (rand() - 0.5) * 0.2;
+    const dir = new THREE.Vector3(Math.cos(a), rise, Math.sin(a)).normalize();
+    const w = 0.34 + rand() * 0.08, h = w * 0.5;
+    // (its flat edge toward the trunk: the card's "up" is the way the leaf points out)
+    const nrm = new THREE.Vector3(-dir.x * dir.y, 1 - dir.y * dir.y, -dir.z * dir.y).normalize();
+    card(m, top.clone().addScaledVector(dir, 0.08 + h / 2), nrm.lengthSq() > 0.01 ? nrm : new THREE.Vector3(1, 0, 0), dir, w, h, ATLAS.fan, tint(0xe4f0d4, 0.2, rand));
+  }
+  return m.build();
+}
+
+/** ARECA PALMS: a clump of slim ringed yellow-green stems, each with a few arching feathery fronds. */
+function areca(near: boolean): THREE.BufferGeometry {
+  const rand = rng(101), m = new Mesher(), stem = new THREE.Color(0xc8d890), leaf = 0xe8f0a8;
+  const stems = near ? 6 : 3;
+  for (let i = 0; i < stems; i++) {
+    const a = rand() * Math.PI * 2, d = i === 0 ? 0 : 0.04 + rand() * 0.06;
+    const h = i === 0 ? 0.62 : 0.3 + rand() * 0.3, lean = 0.08 + rand() * 0.08;
+    const foot = new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d);
+    const top = foot.clone().add(new THREE.Vector3(Math.cos(a) * lean, h, Math.sin(a) * lean));
+    tube(m, [foot, foot.clone().lerp(top, 0.5), top], [0.012, 0.01, 0.008], near ? 5 : 4, ATLAS.barkPalm, stem);
+    const n = near ? 7 : 4;
+    for (let k = 0; k < n; k++) {
+      const fa = (k / n) * Math.PI * 2 + rand() * 0.4, dir = new THREE.Vector3(Math.cos(fa), 0.75 - (k % 2) * 0.3, Math.sin(fa)).normalize();
+      frond(m, top, dir, 0.3 + rand() * 0.08, 0.1, 0.55, near ? 6 : 3, ATLAS.frond, tint(leaf, 0.15, rand));
+    }
+  }
+  return m.build();
+}
+
+/** Every kind's models (made once, when the flora is first drawn; only the picture needs the browser). */
+export function makeFloraModels(): Record<ModelId, KindModel> {
   const plumeria = (near: boolean) => forking(near, 13, {
     forkAt: 0.3, foot: 0.036, limbs: 3, levels: 3, reach: 0.3, spread: 0.6, rise: 0.75,
     leaf: ATLAS.plumeria, cards: 3, cardSize: 0.2, cardUp: 0.9, leafTint: 0xf2f6ea, flat: 1,
@@ -414,13 +666,34 @@ export function makeFloraModels(): Record<FloraKind, KindModel> {
     forkAt: 0.32, foot: 0.045, limbs: 6, levels: 3, reach: 0.55, spread: 1, rise: 0.38,
     leaf: ATLAS.monkey, cards: 6, cardSize: 0.36, cardUp: 1.0, leafTint: 0xe2eed6, flat: 1,
   });
+  const breadfruit = (near: boolean) => forking(near, 19, {
+    forkAt: 0.35, foot: 0.035, limbs: 5, levels: 3, reach: 0.3, spread: 0.75, rise: 0.65,
+    leaf: ATLAS.breadfruit, cards: 5, cardSize: 0.3, cardUp: 0.5, leafTint: 0xeef4e2, flat: 0.6, aspect: 0.5,
+  });
+  const banana = (near: boolean) => paddles(near, 103, { stems: 3, stemH: 0.5, leaves: 7, len: 0.5, wid: 0.17, rise: 0.65, droop: 0.45, tint: 0xf0f6e4 });
+  const heliconia = (near: boolean) => paddles(near, 107, {
+    stems: 5, stemH: 0.45, leaves: 3, len: 0.45, wid: 0.12, rise: 0.85, droop: 0.3, tint: 0xd8e8c4,
+    flower: ATLAS.heliFlower, flowers: 4, flowerSize: 0.3,
+  });
+  const both = (make: (near: boolean) => THREE.BufferGeometry): KindModel => ({ near: make(true), far: make(false) });
   return {
-    coconut: { near: coconut(true), far: coconut(false) },
-    plumeria: { near: plumeria(true), far: plumeria(false) },
-    monkeypod: { near: monkeypod(true), far: monkeypod(false) },
-    hibiscus: { near: bush(true, 31, ATLAS.hibiscus, 0xf0f4ea, 1.1), far: bush(false, 31, ATLAS.hibiscus, 0xf0f4ea, 1.1) },
-    shrub: { near: bush(true, 37, ATLAS.clump, 0xdbe8c8), far: null },
+    coconut: both(coconut),
+    plumeria: both(plumeria),
+    monkeypod: both(monkeypod),
+    breadfruit: both(breadfruit),
+    pandanus: both(pandanus),
+    fanPalm: both(fanPalm),
+    areca: both(areca),
+    banana: both(banana),
+    heliconia: both(heliconia),
+    birdOfParadise: { near: birdOfParadise(), far: null },
+    hibiscus: both((near) => bush(near, 31, ATLAS.hibiscus, 0xf0f4ea, 1.1)),
+    bougainvillea: both((near) => bush(near, 33, ATLAS.bougainMagenta, 0xf4f4ee, 1.2)),
+    bougainvilleaOrange: both((near) => bush(near, 33, ATLAS.bougainOrange, 0xf4f4ee, 1.2)),
     ti: { near: ti(), far: null },
-    flowers: { near: flowers(), far: null },
+    croton: { near: bush(true, 39, ATLAS.croton, 0xffffff, 1.0), far: null },
+    ginger: { near: crossed(79, ATLAS.ginger, 3, 1.1, 0), far: null },
+    shrub: { near: bush(true, 37, ATLAS.clump, 0xdbe8c8), far: null },
+    flowers: { near: crossed(71, ATLAS.flowers, 3, 1.5, 1.4), far: null },
   };
 }
