@@ -503,7 +503,7 @@ class GrassDraw implements GrassSystem, PatchView {
     this.tufts.position.set(this.anchorX, 0, this.anchorZ);
     this.uniforms.uAnchor.value.set(this.anchorX, this.anchorZ);
     // (the sinking ends 2 m inside the list's edge: the camera moves up to REFILL_M before the next list)
-    this.uniforms.uNear.value = Math.max(0, listM - 2);
+    this.uniforms.uNear.value = Math.max(1, listM - 2); // (never 0: the chip's smoothstep needs its two ends apart)
     this.dirtyLo = 0; this.dirtyHi = n - 1;
     this.lastX = camX; this.lastZ = camZ;
     this.needRefill = false;
