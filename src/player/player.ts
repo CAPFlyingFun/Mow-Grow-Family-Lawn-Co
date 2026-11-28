@@ -105,6 +105,11 @@ interface Kit {
   /** Seconds left squatting at the bathroom (Settings -> FOOD & DRINK -> Bathroom), held still; and the bowels too. */
   squatLeft: number;
   squatBowels: boolean;
+  /**
+   * THEIR MIND'S STICK (src/mind/companion.ts), for the one NOT played: walk the way `heading` (yaw) at `pace` (1 walk
+   * .. 4 sprint), or stand (null). Read in `update` as the played one's stick is.
+   */
+  auto: { heading: number; pace: number } | null;
 }
 
 export class Player {
@@ -174,7 +179,7 @@ export class Player {
     this.kits[who] = {
       body, pace: new Pace(), motion, turn, turnInput: { view: 'third', look: null, move: null, hold: null, grip: false },
       vitals, limits: NO_LIMITS, windedWeight: 0, wetFor: Infinity, breath: null, load: null, eating: { food: 0, water: 0, seconds: 0 },
-      squatLeft: 0, squatBowels: false,
+      squatLeft: 0, squatBowels: false, auto: null,
     };
     if (who === this.who) this.rig.faceAtOnce(yaw);
   }
@@ -240,6 +245,34 @@ export class Player {
   spot(): { who: Who; x: number; z: number; yaw: number; speed: number } | null {
     const k = this.kits[this.who];
     return k ? { who: this.who, x: k.motion.x, z: k.motion.z, yaw: k.turn.base, speed: k.motion.speed } : null;
+  }
+
+  // ---- THE ONE NOT PLAYED, moved by their mind (src/mind/companion.ts: DEVELOPMENT_PLAN.md F) ----
+  /** Walk them the way `heading` at `pace` (1 walk .. 4 sprint), or stand (null): their own pace builds to it. */
+  steer(who: Who, heading: number | null, pace: number): void {
+    const k = this.kits[who];
+    if (k) k.auto = heading === null ? null : { heading, pace };
+  }
+  /** Put them here facing `yaw`, at once (taking hold of a mower squarely; stepping round it as it turns on the spot). */
+  put(who: Who, x: number, z: number, yaw: number): void {
+    const k = this.kits[who];
+    if (!k) return;
+    k.motion.x = x; k.motion.z = z;
+    k.turn.reset(yaw);
+  }
+  /** Where one of them is (either one, played or not). */
+  whereOf(who: Who): { x: number; z: number; yaw: number; speed: number } | null {
+    const k = this.kits[who];
+    return k ? { x: k.motion.x, z: k.motion.z, yaw: k.turn.base, speed: k.motion.speed } : null;
+  }
+  /** One of them's vitals now (their mind reads their needs from it: mind/bridge.ts). */
+  readingOf(who: Who): VitalsReading | null { return this.kits[who]?.vitals.reading ?? null; }
+  /** One of them eats and drinks this much (mL) over these seconds (as `eat`, for either one). */
+  eatFor(who: Who, food: number, water: number, seconds: number): void {
+    const e = this.kits[who]?.eating;
+    if (!e) return;
+    e.food += food; e.water += water;
+    e.seconds = Math.max(e.seconds, 0) + seconds;
   }
 
   /** Where one of them is (played or not), or null before their body is made: the phone's map shows both. */
@@ -343,17 +376,21 @@ export class Player {
       }
       // 1. THEIR PACE (from what their body allowed last frame: GDM's order), up to the TOP PACE, then where it takes them
       // (pushing a mower: no faster than it can be pushed: GDM's TOP PACE, lowered)
-      k.pace.ceiling = k.load ? Math.min(f.paceCap, k.load.topPace) : f.paceCap;
+      // (the one not played: their mind's stick, `auto`, at its own pace)
+      const auto = played ? null : k.auto;
+      const cap = auto ? auto.pace : f.paceCap;
+      k.pace.ceiling = k.load ? Math.min(cap, k.load.topPace) : cap;
       if (played && turnedBack) k.pace.turnedBack();
       // (squatting at the bathroom: held still until they are done, then emptied)
       const squatting = k.squatLeft > 0;
       if (squatting) { k.squatLeft -= dt; if (k.squatLeft <= 0) { k.squatLeft = 0; k.vitals.relieve(k.squatBowels); } }
-      k.pace.step(dt, played && !squatting ? push : 0, k.limits);
+      k.pace.step(dt, squatting ? 0 : played ? push : auto ? 1 : 0, k.limits);
       // (the stick relative to the camera: up is away from it; first person, where they look)
       const locked = played && rig.mode === 'first' && this.cameraLock;
       if (locked) { if (push > 0) this.lockAhead ??= rig.yaw; else this.lockAhead = null; }
       const ahead = locked && this.lockAhead !== null ? this.lockAhead : rig.mode === 'first' ? rig.yaw : rig.viewYaw;
       if (played && !drone && !squatting) k.motion.update(dt, f.moveX, f.moveY, ahead, k.pace.speed);
+      else if (auto && !squatting) k.motion.update(dt, 0, 1, auto.heading, k.pace.speed); // (stick up, "ahead" = their way)
       else k.motion.update(dt, 0, 0, k.turn.base, 0);
       // 2. WINDED: bent over through the pace's winded hold, eased in over WINDED_IN, straightened up after (GDM)
       const left = k.pace.holdLeft, rise = PACE_TUNING.windedRiseSeconds;

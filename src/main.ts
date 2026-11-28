@@ -41,6 +41,7 @@ import { restartGame } from '../vendor/gdm/src/core/restart';
 import { CAMERA_STYLES, CAMERA_STYLE_NAMES, type CameraStyle } from '../vendor/gdm/src/camera/cameraRig';
 import { Player } from './player/player';
 import { Game } from './game/game';
+import { createCompanion, needsFromReading, type Companion, type CompanionLawn } from './mind';
 import { VitalsPanel } from '../vendor/gdm/src/vitals/vitalsPanel';
 import { Download } from './core/download';
 import { createOcean } from './world/ocean';
@@ -370,6 +371,8 @@ async function start() {
     // (bellyUnlocked: the slider's range, the panel's own; the eye and the sensitivities: read every frame, below)
   };
   let game: Game | null = null;
+  /** THE ONE NOT PLAYED gets on with their day (src/mind/: DEVELOPMENT_PLAN.md F). */
+  let companion: Companion | null = null;
   const hud = new Hud(document.getElementById('ui')!, controls, {
     debug,
     // ("Show full readout": shown or hidden at once, kept on this phone, as GDM)
@@ -434,6 +437,7 @@ async function start() {
   hud.topSlot().appendChild(vitalsPanel.element);
   // THE GAME ITSELF (game/game.ts): the neighbours' lawns near the home lot, the reel mower, pay and money
   game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), (label) => hud.setPrompt(label), document.getElementById('ui')!, bakedRoads);
+  companion = makeCompanion(game, player, ground);
   Object.assign((window as unknown as { mg: object }).mg, { game, player, economy: game.economy }); // (for testing in the browser's console)
 
   // ---- ⚙ SETTINGS: GDM'S OWN PANEL, FITTED TO THIS GAME (ui/settingsFit.ts), with our own rows in it ----
@@ -572,6 +576,7 @@ async function start() {
     player.update(dt, flying ? { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, paceCap: graphics.paceCap }
       : { moveX: controls.moveX, moveY: controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
     hud.setPace(player.paceName, player.paceRing);
+    if (player.ready && player.both) companion?.update(dt, player.who); // (their mind: before the game reads the mower)
     if (player.ready) game?.update(dt, player.who, camera); // (the mower follows whoever pushes it, and cuts; the business; the street)
     couple.update(dt, elapsed);
     // 4. THE CAMERA, after their bodies have moved and posed this frame (GDM's order: `heroine.update`, then
@@ -633,3 +638,48 @@ start().catch((e) => {
   missingOffline('the island');
   console.error(e);
 });
+
+/**
+ * THE COMPANION, wired to the game's parts (src/mind/companion.ts): the couple through Player, every lot's lawns (D's
+ * outlines with E's grass, A's jobs saying which want mowing), the mower out (Phase 1: one, shared), the game clock.
+ */
+function makeCompanion(game: Game, player: Player, ground: (x: number, z: number) => number): Companion {
+  // (each lot's lawns: E made one patch per D outline, in the same order: grass/demo.ts `plantStreet`)
+  const lawns: CompanionLawn[] = [];
+  for (const lot of game.hood.lots) {
+    const patches = game.street.lawns.get(lot.id) ?? [];
+    lot.lawns.forEach((outline, i) => {
+      const patch = patches[i];
+      if (!patch) return;
+      lawns.push({
+        id: `${lot.id}#${i}`, lotId: lot.id, outline,
+        get cutShare() { return patch.cutShare; },
+        get wanted() { const v = game.economy.jobs.view(lot.id); return !!v && (v.isHome || v.booked) && v.state !== 'done'; },
+        contains: (x, z, m) => patch.contains(x, z, m),
+        cut: (x0, z0, x1, z1, w) => patch.cut(x0, z0, x1, z1, w),
+      });
+    });
+  }
+  const home = game.hood.home.spawn;
+  // (the shade: beside each yard tree's mulch ring; and the porch, home)
+  const shade = game.hood.lots.flatMap((l) => (l.trees ?? []).map((t) => ({ x: t.x + t.ring + 0.8, z: t.z })));
+  return createCompanion({
+    person: {
+      where: (w) => player.whereOf(w),
+      steer: (w, heading, pace) => player.steer(w, heading, pace),
+      put: (w, x, z, yaw) => player.put(w, x, z, yaw),
+      setLoad: (w, load) => player.setLoad(w, load),
+      needs: (w) => { const r = player.readingOf(w); return r ? needsFromReading(r) : null; },
+      eat: (w, food, water, seconds) => player.eatFor(w, food, water, seconds),
+      get kimberlyWeek() { return player.kimberlyWeek; },
+    },
+    lawns: () => lawns,
+    // (Phase 1: one mower out between them: theirs if nobody else has hold of it. B's one-mower-per-person: its own)
+    mowerFor: (w) => (game.mower.pushedBy === '' || game.mower.pushedBy === w ? game.mower : null),
+    ground,
+    clock: () => game.economy.clock,
+    home, restSpots: [home, ...shade],
+    hands: { hold: (w) => game.grip(w), release: () => game.release() },
+    say: (w, text) => console.info(`[mind] ${w}: ${text}`),
+  });
+}

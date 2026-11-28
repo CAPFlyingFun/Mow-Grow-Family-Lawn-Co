@@ -202,7 +202,7 @@ export class Game {
    * the chair's backrest: `gripPose`, `reach` the first time, then `moveReach` as it moves, `hold` the bar). Each
    * mower's grips are its own (mowers `grip`); their palms come onto them from above and behind.
    */
-  private grip(who: Who): void {
+  grip(who: Who): void {
     const hands = this.player.bodyOf(who)?.hands;
     if (!hands) return;
     const root = this.mower.root, G = this.mower.grip;
@@ -227,7 +227,7 @@ export class Game {
   }
 
   /** Their hands let go and come back to their own pose. */
-  private release(): void {
+  release(): void {
     const hands = this.gripping ? this.player.bodyOf(this.gripping as Who)?.hands : null;
     if (hands) for (const hand of ['left', 'right'] as Hand[]) { hands.hold(hand, null); hands.reach(hand, null); }
     this.gripping = '';
@@ -236,8 +236,8 @@ export class Game {
   /** Each frame (after the player has moved; `camera` in the island's own metres). */
   update(dt: number, swappedTo: string, camera: THREE.Camera): void {
     const s = this.player.spot();
-    // (swapped away from the one pushing: they let go, the mower stays)
-    if (this.mower.pushedBy && this.mower.pushedBy !== swappedTo) this.letGo();
+    // (swapped away from the one pushing: they KEEP HOLD, and their mind pushes on: src/mind/companion.ts, which also
+    //  moves the mower for them; switched back, the player pushes on from there)
     const m = this.mower;
     if (s && m.pushedBy === s.who) {
       // it rolls HANDLE_REACH in front of them, turned their way (a corded one no further than its cord reaches)
