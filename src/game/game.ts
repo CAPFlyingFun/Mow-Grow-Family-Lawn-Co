@@ -22,6 +22,7 @@ import { Mower, MOWERS, HANDLE_REACH, GRIP } from './mower';
 import type { GripShape } from '@charb/actor/handGrip';
 import type { Hand } from '../../vendor/gdm/src/core/contracts';
 import type { Player } from '../player/player';
+import { addControls } from '../../vendor/gdm/src/ui/layoutEditor';
 
 /** A neighbour's yard: whose, how far from the home lot (metres east, south) to look for flat ground, its size. */
 interface YardPlan { readonly id: string; readonly owner: string; readonly east: number; readonly south: number; readonly width: number; readonly depth: number }
@@ -102,13 +103,21 @@ export class Game {
     this.mower.place(mx, mz, Math.PI / 2, ground(mx, mz));
     world.add(this.mower.root);
     // ---- its pieces of screen ----
-    const layer = document.createElement('div');
-    layer.className = 'gd-hud mg-play';
+    // (inside GDM's HUD, as its own controls are, so Settings -> Edit controls moves and sizes them too: Joshua,
+    //  2026-11-28, "really all of the UI"; GDM v0.2.185 layoutEditor.ts `addControls`)
+    const layer = uiHost.querySelector<HTMLElement>('.gd-hud') ?? uiHost;
     this.moneyEl = el('div', 'mg-money', layer);
     this.yardEl = el('div', 'mg-yard', layer);
+    this.yardEl.textContent = '🏡 Yard · % mown'; // (what Edit controls shows before you stand in one)
+    this.yardEl.hidden = true;
+    addControls([
+      { id: 'mgMoney', selector: '.mg-money', label: 'Money (💵)' },
+      { id: 'mgYard', selector: '.mg-yard', label: 'Yard (how much is mown)', whenNeeded: true },
+    ]);
     addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && this.prompt !== null) this.act(); });
-    // (under GDM's controls and its Settings panel, which open over it)
-    uiHost.insertBefore(layer, uiHost.firstChild);
+    // (before the rest of the HUD, so its Settings panel opens over them)
+    layer.insertBefore(this.yardEl, layer.firstChild);
+    layer.insertBefore(this.moneyEl, layer.firstChild);
     this.showMoney();
   }
 

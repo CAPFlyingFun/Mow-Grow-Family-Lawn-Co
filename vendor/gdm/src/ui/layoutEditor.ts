@@ -39,8 +39,17 @@ const MAX_SIZE = 2;
 /** A press that moves less than this many pixels is a tap (pick the control), not a drag. */
 const TAP_SLOP = 6;
 
-/** The controls that can be moved: a name for the save, how to find it on the page, and what to call it. */
-const CONTROLS = [
+/** A control that can be moved: a name for the save, how to find it on the page, and what to call it. */
+export interface MovableControl {
+  readonly id: string;
+  readonly selector: string;
+  readonly label: string;
+  /** Shown in play only when it has something to do (always shown while editing, so it can be placed). */
+  readonly whenNeeded?: boolean;
+}
+
+/** The controls that can be moved: GDM's own, then any a game using this HUD adds (`addControls`). */
+const CONTROLS: MovableControl[] = [
   { id: 'move', selector: '.gd-walk-stick', label: 'MOVE stick' },
   // (The 'paceCap' control, "Top pace (WALK..SPRINT)", was listed here until v0.2.169: the top pace is now a curve that
   //  is part of the MOVE stick, hud.ts `makePaceArc`. A place saved for it is simply never read again.)
@@ -66,10 +75,28 @@ const CONTROLS = [
   //  are gone. A place saved for them is simply never read again.)
   // (The "Run left / right" arrow buttons of the old ring track were listed here; they are gone from the game.
   //  A place saved for them on a device is simply never read again.)
-] as const;
-type ControlId = (typeof CONTROLS)[number]['id'];
+];
+type ControlId = string;
 /** The controls that show in play only when they have something to do (always shown while editing). */
-const WHEN_NEEDED: ReadonlySet<ControlId> = new Set<ControlId>(['railHolster', 'railReload', 'railCam', 'railAim', 'hands', 'prompt']);
+const WHEN_NEEDED = new Set<ControlId>(['railHolster', 'railReload', 'railCam', 'railAim', 'hands', 'prompt']);
+
+/**
+ * A GAME'S OWN CONTROLS, MOVABLE TOO (Mow & Grow, 2026-11-28: Joshua, "the let go button should be editable and
+ * really all of the UI"): another game that uses this HUD adds its own pieces of screen here (its money, a job's
+ * banner...), each found by its selector, and Edit controls moves, sizes and keeps them as it does GDM's. They must be
+ * inside the HUD's root (the `.gd-hud` element), as GDM's are. An id already listed is ignored.
+ */
+export function addControls(extra: readonly MovableControl[]): void {
+  for (const c of extra) {
+    if (CONTROLS.some((k) => k.id === c.id)) continue;
+    CONTROLS.push(c);
+    if (c.whenNeeded) WHEN_NEEDED.add(c.id);
+    // (its saved place, kept on this device from before, is read now: loadLayout keeps only the controls it knows)
+    const saved = savedPlace(c.id);
+    if (saved) layout[c.id] = saved;
+  }
+  refresh();
+}
 
 /** One control's saved place: its centre as a fraction of the stage, and its size. */
 interface Placement { x: number; y: number; size: number }
@@ -91,6 +118,18 @@ function loadLayout(): Layout {
     return layout;
   } catch {
     return {}; // nothing saved, or private browsing: the game's own arrangement
+  }
+}
+
+/** One control's saved place on this device (for a control added after the page started: `addControls`). */
+function savedPlace(id: string): Placement | null {
+  try {
+    const p = (JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, Partial<Placement>>)[id];
+    return p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.size)
+      ? { x: clamp(p.x as number, 0, 1), y: clamp(p.y as number, 0, 1), size: clamp(p.size as number, MIN_SIZE, MAX_SIZE) }
+      : null;
+  } catch {
+    return null;
   }
 }
 

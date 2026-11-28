@@ -7,7 +7,7 @@
 
 **Only the files they need** (292, found by following their imports from `createFastHeroine`, `openLiveBody`,
 `LOOKS`, and for playing them `Pace`, `PlayerMotion`, `BodyTurn`, `CameraRig`, `HeroineVitals`, `VitalsPanel`,
-`BreathSound`, `Sound`, `PregnancyPlan`, `Hud` and `Controls`, type-only imports included; plus `ui/hud.css`), each copied unchanged to the same path. Since v0.7.0 also GDM's pause menu and its Settings -> Edit controls (`ui/pauseMenu.ts`, `ui/pauseMenu.css`, `ui/layoutEditor.ts`, the same commit). Nothing else of either repo.
+`BreathSound`, `Sound`, `PregnancyPlan`, `Hud` and `Controls`, type-only imports included; plus `ui/hud.css`), each copied unchanged to the same path. Since v0.7.0 also GDM's pause menu and its Settings -> Edit controls (`ui/pauseMenu.ts`, `ui/pauseMenu.css`, `ui/layoutEditor.ts`, the same commit). `ui/layoutEditor.ts` copied again from GDM v0.2.185 (commit 15a9c03, 2026-11-28): its `addControls`, so Mow & Grow's money and yard banners are in Edit controls too. Nothing else of either repo.
 
 **Their files are this game's own:** `public/charb/` (the 18 builder files the Smiths load, copied unchanged from
 GDM's `Char_B/public`, listed in `public/charb/FILES.json`) and `public/heroines/kimberly/`, `mark/` (their baked
