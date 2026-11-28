@@ -1,0 +1,157 @@
+# Mow & Grow: Family Lawn Co. — Development Plan
+
+**Status: DRAFT for Joshua's approval** (2026-11-28, written at v0.8.4). Nothing in "The plan" below is started until
+he approves it. Once approved, this file is the order of work for everyone, people and agents: each work stream keeps
+its own section up to date as it goes.
+
+---
+
+## 1. The game in one paragraph
+
+Kimberly and Mark Smith start a family lawn-care business in Wailua on Kauaʻi, with one old reel mower. You play them
+(swap between them, GDM's controls and bodies), mow lawns for money, buy and upgrade better mowers, then a pickup and a
+trailer, take contracts further out, and, around the time Kimberly is pregnant, hire staff — which unlocks the IDLE game:
+crews mowing for you while you are away, the business growing town by town (Wailua → Kapaʻa → Līhuʻe → Poʻipū → Mānā)
+until you run the whole island. A short story (rival Garrett Kalani, baby Hope, the islet Moku Iki, the storm clean-up)
+runs on top. Idle is the main game, like Anthill Airways; the story pauses while you play idle.
+
+## 2. Where we are (v0.8.4, live)
+
+| Done | Where |
+|---|---|
+| The whole island at true scale: 1 m lidar round Wailua, 13.7 m region, 109 m island; sea; floating origin (sharp up close) | `src/terrain`, `src/world/ocean.ts`, `tools/` |
+| PWA: plays offline, files kept on the phone, loading screen with ETA and stall check | `src/core`, `vite.config.ts` |
+| Kimberly and Mark (GDM bodies, live body, pregnancy, milk), swap 🔄 | `src/characters` |
+| GDM's movement, vitals, breathing, winded, camera styles, HUD, Settings, Edit controls, pause cover | `src/player`, `src/ui`, `vendor/gdm` |
+| First gameplay: 3 neighbours' lawns (grass that sways, cut stripes, regrows), reel mower with hands on the grips, pay at 95 %, money saved | `src/game` |
+
+## 3. Rules every stream follows
+
+1. **GDM's files are never edited here** (`vendor/gdm`, `vendor/charb`). A change GDM needs is made in GDM first,
+   pushed with Joshua's OK, then copied over again (`vendor/README.md` says which commit).
+2. **The two games never touch each other**: Mow & Grow's settings and layouts are kept under `mg.*` names.
+3. **Reuse before building**: GDM, Beyond Extinction, Anthill Airways, Ant Scout and the Character Builder are
+   references; anything taken from them is copied (never linked) and written down in `SOURCES.md`.
+4. **Every on-screen piece** is in GDM's look and movable in Edit controls (`addControls`).
+5. **Joshua's phone decides performance**: give an opinion, build what he asks, measure on his phone (FPS line).
+   Budget for now: 55+ FPS on his iPhone 15 Plus, whole download under ~100 MB, everything works offline.
+6. **Pushing**: only when Joshua says "good to push"; one push at a time, after the last deploy succeeded and 5 minutes
+   have passed. Version bumped each push; the version shows on the loading screen.
+7. **Comments explain the why**, in plain words, with Joshua's own words and the date where a decision came from him.
+
+## 4. How the agents work together (once approved)
+
+- **One integrator (the main Claude session)** owns `src/main.ts`, `index.html`, `package.json`, this plan, and every
+  merge and push. Stream agents never push.
+- **Each stream agent** works in its own git worktree/branch (`stream/<name>`), inside the folders its stream owns
+  (table below), and talks to the rest of the game only through the small interfaces in `src/game/contracts.ts`
+  (made first, by the integrator). It ends each task with: what changed, how it was tested (screenshots from the one
+  shared preview), and anything another stream needs.
+- **Merging**: the integrator merges a stream when it builds, type-checks and looks right in the preview, bumps the
+  version, and asks Joshua "good to push or wait?". Streams that touch the same file wait their turn.
+- **At most 3–4 streams at once**, so reviews stay careful and the phone budget is watched.
+
+## 5. The work streams
+
+Each has: what it owns, what it builds, what it reuses, and "done when". Order inside a stream is top to bottom.
+
+### A. Game core & economy — `src/game/core/`, `src/game/economy/`
+- **Save system**: one versioned save (`mg.save.v2`) for money, owned mowers/vehicles, upgrades, customers, staff,
+  story progress, the clock; save on every change and on leaving; old v1 save carried over.
+- **Game clock**: Fast (24-min day) / Relaxed (~1 h day) / Real Hawaiʻi time, set in Settings, the story may override;
+  day/night sky later. Lawns grow by game time instead of real minutes.
+- **Jobs**: customers with a lawn, a price, how often (weekly / fortnightly), what they care about. Early jobs from
+  door-knocking and flyers; later the 📱 business phone app (job board, accept/decline, map).
+- **Quality score** (Joshua: coverage, neatness, stripes, speed, care): each job graded 1–5 ⭐; tips, repeat bookings
+  and word of mouth from it.
+- **Offline**: timers keep running while away, then wait for the player; idle income capped (~8 h).
+- *Done when*: a day of jobs can be booked, done, graded and paid, closed and reopened with nothing lost.
+
+### B. Mowers, vehicles & the shop — `src/game/mowers/`, `src/game/vehicles/`
+- **The mower list** (approved 2026-11-27): reel (free) → corded electric $500 → gas push $1k → self-propelled $2k →
+  cordless $3.5k → wide walk-behind $6k → lawn tractor $10k → zero-turn $20k → stand-on $35k → **Cloud Nine** AC cab
+  $60k (Kimberly to 36 weeks) → late game: 72″ zero-turn $80k, robot $25k, batwing $150k. Each modelled from shapes,
+  as the reel mower is, sized and shaped like the real thing.
+- **Upgrades, Hill Climb style**: tracks (engine/speed, blades/cut width, deck/quality, tires/grip on slopes,
+  fuel/battery), 10 levels each, level 1 = 5 % of the mower's price, +40 % a level.
+- **Buy / sell / trade in**: sell 50 % (+50 % of upgrades), trade-in 60 % (+50 %); personal fleet and business fleet
+  kept apart; staff get the same model or one step down; fleet size by staff count.
+- **Riding mowers driven**, then the **pickup truck**, then **trailers** (load the mower up a ramp), later dump truck,
+  box truck, flatbed. Light-sim driving (Truck Driving Simulator touch), and **auto-travel** Lords Mobile style (ETA
+  from the real road distance, a 🛻 on the map, speed-ups earned in game, recall).
+- **Pregnancy limits**: push mowers to 20 weeks, riding 20–28, Cloud Nine only 28–36, she stops field work at 36.
+- *Done when*: buy the gas push mower with lawn money, upgrade it, mow faster and better; then drive the pickup with
+  the mower on a trailer to a job.
+
+### C. Roads & the town — `src/world/roads/`, `tools/roads/`
+- **Real main roads** (Kūhiō Hwy, Kuamoʻo Rd...) from OpenStreetMap, fetched by a GitHub Action (as the lidar is),
+  baked to a small file; **procedural neighbourhood streets** between them (hybrid, decided 2026-11-27).
+- Roads drawn on the ground (asphalt, lines, verges), following the 1 m terrain; the road graph kept for driving,
+  auto-travel ETAs and AI cars.
+- *Done when*: Wailua's real roads and one procedural neighbourhood are drawn, and a route from home to a job can be
+  found on them.
+
+### D. Houses, lots & yards — `src/world/lots/`
+- **Lots along the streets**: each lot a house, a driveway, and a yard whose lawn has a real shape (front and back,
+  round beds, paths, trees to mow round), replacing today's floating rectangles.
+- **Procedural houses** in island styles (plantation cottage, beach house, family home, church, beach park), low
+  detail from far, inside only where the story needs it; GDM's `world/home` (rooms, doors, navigation) reused for the
+  couple's own house near the water.
+- **15–25 properties** in the starting area first (decided 2026-11-27), more once the game works well.
+- *Done when*: a street of real-looking homes with yards, each one a customer the jobs system can book.
+
+### E. Landscaping & grass — `src/world/flora/`, `src/game/lawn*`
+- **GDM's island flora copied over** (trees, palms, shrubs, its ground textures), placed on the lots and round town.
+- **Grass at scale**: near lawns as today's tufts, far lawns as a flat textured patch, so a whole street costs little;
+  grass that grows by game time; weeds, leaves and edges later as extra job types (edging, hedge trimming, leaf
+  blowing, planting) — the "Grow" in Mow & Grow.
+- **Waterways**: GDM's `hydro.ts` streams and rivers (the Wailua River) brought over.
+- *Done when*: Wailua looks like a green island town, and 20 lawns on screen still run at 55+ FPS on Joshua's phone.
+
+### F. AI brain 🧠 — `src/mind/` (copied from GDM `mind/`)
+- **GDM's mind copied** (needs, feelings, activities, commitment, decision log), renamed and given lawn work: the one
+  you are not playing gets on with their day (rest, eat, help, mow).
+- **Mowing in real patterns**: stripes along the long side, a perimeter lap first, turning at the ends, diagonals for
+  variety; the same planner later drives staff and robot mowers.
+- **Staff**: hired workers with skills, levels, pay, happiness, training (a few hand-written, the rest generated),
+  each crew going to its jobs on its own — the idle game.
+- *Done when*: switch to Kimberly and Mark finishes the lawn he started, in neat stripes, by himself.
+
+### G. Town life — `src/world/people/` (Anthill Airways' crowd approach)
+- Neighbours walking, kids, dogs; cars and trucks on the roads; customers who come out to pay or chat; Garrett
+  Kalani's crew competing for jobs.
+- *Done when*: Wailua feels lived in without costing the phone more than ~5 FPS.
+
+### H. Story — `src/story/`
+- The approved outline as chapters with triggers (money, jobs done, weeks along), short dialogue in GDM's look,
+  pregnancy beats (scan, kicks, the birth, baby Hope), the storm clean-up, Moku Iki; Story mode pauses for Idle.
+- *Done when*: chapter 1 plays from the first lawn to buying the first new mower.
+
+## 6. The order (phases)
+
+**Phase 1 — a real first neighbourhood (3–4 streams at once):** A (save, clock, jobs, quality) · B (shop, the first
+three push mowers, upgrades) · D (one street of houses with real yards) · E (GDM flora; grass at scale).
+→ *Playable*: walk your street, mow real yards, get rated, buy and upgrade mowers, everything saved.
+
+**Phase 2 — on the road:** C (roads) · B (riding mowers, pickup, trailer, auto-travel) · F (the couple's mind,
+mowing patterns) · A (phone app, map).
+→ *Playable*: drive to jobs across Wailua; the one you are not playing works too.
+
+**Phase 3 — the business grows:** F (staff, crews: the idle game) · G (town life, the rival) · H (story chapters 1–3)
+· A (idle income, offline timers) · D (Kapaʻa).
+→ *Playable*: hire staff, earn while away, the story begins.
+
+**Phase 4 — the island:** more towns, branches, bigger vehicles, the rest of the story, polish, cloth that settles and
+freezes, postpartum, performance passes.
+
+## 7. Decisions needed from Joshua before Phase 1
+
+1. Approve this plan (or change the order or streams).
+2. Which 3–4 streams run first (suggested: A, B, D, E).
+3. The couple's own house: where on the shore (a few spots found by flatness to pick from), and is their own lawn the
+   tutorial (unpaid) before the neighbours?
+4. How long a lawn takes to need mowing again in game time (suggested: weekly; a Fast day is 24 minutes).
+5. Prices: keep today's $0.20 a m² + $5 call-out, or tune once the shop exists?
+
+*GAME_DESIGN.md* (the full design: every number, the story outline, the mower table) is written next, after this plan
+is approved, from the decisions already made and this file.
