@@ -5,8 +5,12 @@
 // (characters/couple.ts) and plays them GDM's way (player/player.ts) with GDM's own controls (vendor/gdm/src/ui/hud.ts:
 // the MOVE stick, its pace rings and top pace, the view switch, the camera styles, 🔄 swap, the vitals card).
 //
-// Our tests (top right, under 🔄): 🎥 the free camera (camera/flyCamera.ts), her pregnancy and belly, places to jump
-// to, speeds, 🧍 walk, 🔍 the 1 m lidar off and on.
+// ⚙ SETTINGS IS GDM'S OWN PANEL, fitted to this game (ui/settingsFit.ts; Joshua, 2026-11-28: "fix the new game's
+// settings to match exactly as well as the UI and customization HUD"), every row it keeps wired up here as GDM's
+// main.ts wires it (`onGraphicsChange`), with Settings -> Edit controls (GDM's layoutEditor.ts) to move and size every
+// control. Our own rows are in it: WORLD (the 1 m ground, the game speed) and MOW & GROW TESTS (🎥 the free camera,
+// places to jump to, its speeds, 🧍 walk). THE GAME IS PLAYED ON ITS SIDE, as GDM: held upright, GDM's rotate cover
+// covers it and it PAUSES (GDM's pauseMenu.ts: Resume, Settings), the cover set out in index.html and style.css.
 //
 // THE FLOATING ORIGIN (Joshua, 2026-11-28: up close, "that wave/heat effect", their bodies blurred and wobbling):
 // the island's metres are big numbers here (the home lot is 21.9 km east of the middle), and a graphics chip works
@@ -22,14 +26,24 @@ import { TerrainView, DEEP } from './terrain/terrainView';
 import { FlyCamera } from './camera/flyCamera';
 import { Controls } from '../vendor/gdm/src/input/controls';
 import { Hud } from '../vendor/gdm/src/ui/hud';
-import { loadHeroineSettings } from '../vendor/gdm/src/heroine/heroineSettings';
+import { loadHeroineSettings, skinOilyOf, type HeroineSettings } from '../vendor/gdm/src/heroine/heroineSettings';
+import { setTextureCaps } from '../vendor/gdm/src/core/textureSizes';
+import { keepLandscape, refitNow } from '../vendor/gdm/src/core/orientation';
+import { checkScreen } from '../vendor/gdm/src/core/screenFit';
+import { setRestart } from '../vendor/gdm/src/core/restart';
+import { createPause, type Pause } from '../vendor/gdm/src/ui/pauseMenu';
+// (GDM's Settings -> Edit controls: it finds the controls and the Settings panel on the page by themselves, and keeps
+//  each control's place and size on this phone; nothing more to call)
+import '../vendor/gdm/src/ui/layoutEditor';
+import { fitSettings, RELOAD_KEYS } from './ui/settingsFit';
+import { restartGame } from '../vendor/gdm/src/core/restart';
 import { CAMERA_STYLES, CAMERA_STYLE_NAMES, type CameraStyle } from '../vendor/gdm/src/camera/cameraRig';
 import { Player } from './player/player';
 import { VitalsPanel } from '../vendor/gdm/src/vitals/vitalsPanel';
 import { Download } from './core/download';
 import { createOcean } from './world/ocean';
 import { createCouple, type CoupleStage } from './characters/couple';
-import { gameIsUp, missingOffline, savedLine, startOffline } from './core/offline';
+import { clearSavedFiles, gameIsUp, missingOffline, savedLine, startOffline } from './core/offline';
 
 declare const __MG_VERSION__: string;
 declare const __BUILD_ID__: string;
@@ -40,10 +54,46 @@ startOffline();
 // the version on the loading screen too (so a phone shows at once whether it has the newest build)
 document.getElementById('loadVersion')!.textContent = `v${__MG_VERSION__} · ${__BUILD_ID__}`;
 const app = document.getElementById('app')!;
+// THE STAGE (index.html #stage): kept fitted to the screen, and told when a phone is held upright (GDM's orientation.ts:
+// the rotate cover is the styles' own; the game pauses with it, below)
+const stage = document.getElementById('stage')!;
+keepLandscape(stage);
+
+// ---- THE SETTINGS (GDM's own list and its defaults: vendor/gdm/src/heroine/heroineSettings.ts) ----
+// Started as GDM starts them, then OUR choices on top: what was chosen in this game's Settings, kept on this phone
+// under 'mg.settings' (never GDM's own 'gdm.*' keys: changing something here never changes GDM). Her belly and her
+// pregnancy are the story's (not kept); Kimberly's detail starts at Auto (sharp up close, v0.6.0) until it is chosen.
+const SETTINGS_KEY = 'mg.settings';
+/** What is never kept from a session to the next: her belly and pregnancy (the story sets them). */
+const NOT_KEPT = new Set<keyof HeroineSettings>(['belly', 'pregnant']);
+const graphics = loadHeroineSettings(new URLSearchParams('heroine=fast'));
+graphics.body = 'performance';   // (always GDM's fast body here: its Detail rows are the ones that apply)
+graphics.detail = 'auto';
+graphics.bellyUnlocked = true;   // (her belly runs 0 to 130%: the slider's whole 0-200% range, its lock still there)
+let keptSettings: Record<string, unknown> = {};
+try { keptSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Record<string, unknown>; } catch { /* none kept */ }
+for (const [key, value] of Object.entries(keptSettings)) {
+  // (only a key GDM's list has, with a value of the same kind: anything else is ignored, never trusted)
+  if (key in graphics && !NOT_KEPT.has(key as keyof HeroineSettings) && typeof value === typeof (graphics as unknown as Record<string, unknown>)[key])
+    (graphics as unknown as Record<string, unknown>)[key] = value;
+}
+/** Keep one choice on this phone (in 'mg.settings'). */
+const keepSetting = (key: keyof HeroineSettings, value: unknown): void => {
+  if (NOT_KEPT.has(key)) return;
+  keptSettings[key] = value;
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(keptSettings)); } catch { /* (private browsing: not kept) */ }
+};
+// (the TOP PACE over the MOVE stick: kept on its own, as it was before Settings)
+const PACE_CAP_KEY = 'mg.paceCap';
+try { const saved = Number(localStorage.getItem(PACE_CAP_KEY)); if (saved >= 1 && saved <= 4) graphics.paceCap = Math.round(saved); } catch { /* (private browsing) */ }
+// (pictures sized as Settings says, before anything is loaded: GDM's textures ladder, core/textureSizes.ts)
+void setTextureCaps({ character: graphics.characterTextures, world: graphics.worldTextures });
 
 // ---- the renderer, the scene, the camera ----
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true }); // (from 0.3 m to 50 km away)
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// (Settings -> HEROINE -> Sharpness: GDM's 2x or 1x, never more than the screen's own)
+const pixelRatio = () => Math.min(devicePixelRatio, graphics.sharpness);
+renderer.setPixelRatio(pixelRatio());
 app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 /** Everything that has a place on the island (moved back by the floating origin while drawing: see the top). */
@@ -117,24 +167,16 @@ for (const [id, v] of [['upBtn', 1], ['downBtn', -1]] as const) {
   b.addEventListener('pointercancel', up);
 }
 const fly = new FlyCamera(camera);
+fly.speed = 15;
 // 🎥 THE FREE CAMERA or PLAYING (Kimberly or Mark, GDM's way: player/player.ts). Playing is the default.
+// (its buttons are in Settings -> MOW & GROW TESTS, made in start(): lit while on)
 let flying = false;
-const flyBtn = document.getElementById('flyBtn')!;
+let flyButton: HTMLButtonElement | null = null;
 const setFlying = (on: boolean) => {
   flying = on;
   document.body.classList.toggle('flying', on);
-  flyBtn.classList.toggle('on', on);
+  flyButton?.classList.toggle('is-on', on);
 };
-
-// ---- buttons ----
-const chips = <T extends HTMLElement>(sel: string) => [...document.querySelectorAll<T>(sel)];
-const speedBtns = chips<HTMLButtonElement>('[data-speed]');
-const showSpeed = () => speedBtns.forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === fly.speed));
-speedBtns.forEach((b) => b.addEventListener('click', () => { fly.speed = Number(b.dataset.speed); showSpeed(); }));
-fly.speed = 15;
-showSpeed();
-const walkBtn = document.getElementById('walkBtn')!;
-walkBtn.addEventListener('click', () => { fly.walk = !fly.walk; walkBtn.classList.toggle('on', fly.walk); });
 
 async function start() {
   const base = import.meta.env.BASE_URL;
@@ -179,6 +221,13 @@ async function start() {
     clockEl.textContent = `⏱️ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` +
       (quiet >= STALL_SECONDS ? ` · nothing new for ${Math.floor(quiet)} s: weak signal?` : '');
     retryBtn.classList.toggle('hidden', quiet < STALL_SECONDS);
+    // (the same numbers on the rotate cover, for a phone held upright while it loads: index.html #rotate-cover)
+    const copy = (id: string, text: string) => { const el = document.getElementById(id); if (el && el.textContent !== text) el.textContent = text; };
+    copy('rotateWhat', whatEl.textContent ?? '');
+    copy('rotatePercent', `${Math.round(parseFloat(fill.style.width) || 0)}%`);
+    document.getElementById('rotateFill')!.style.width = fill.style.width;
+    copy('rotateSize', [sizeEl.textContent, etaEl.textContent].filter(Boolean).join(' · '));
+    copy('rotateVersion', document.getElementById('loadVersion')!.textContent ?? '');
   }, 500);
   // (the browser's record of each file it fetched: the couple's files, as each one finishes)
   try {
@@ -213,16 +262,21 @@ async function start() {
   const go = (name: string) => {
     const [from, at] = PLACES[name]();
     setFlying(true); // (a place to look at is the free camera's)
-    if (fly.walk) { fly.walk = false; walkBtn.classList.remove('on'); }
+    if (fly.walk) { fly.walk = false; walkButton?.classList.remove('is-on'); }
     fly.lookFrom(from, at);
   };
-  chips<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go!)));
+  let walkButton: HTMLButtonElement | null = null;
   // ---- the couple (GDM's two characters, a performance test: characters/couple.ts) ----
   const [hx0, hz0] = info.places.home_lot;
   const STAGE_NAMES: Record<CoupleStage, string> = { kimberly: 'Kimberly', live: 'Kimberly\'s live body', mark: 'Mark' };
   const couple = createCouple(renderer, scene, new THREE.Vector3(hx0, ground(hx0, hz0), hz0), ground, {
     holder: world,
     gapMs: 1000, // (a second between big loads, as GDM: kinder to the phone's memory)
+    // (Settings -> HEROINE: Kimberly's detail and its frame rate; Skin shine for both)
+    detail: graphics.detail, targetFps: graphics.targetFps, skinOily: skinOilyOf(graphics.skinShine),
+    // (the choices made as they are made: GDM's main.ts passes them the same way; changing one reloads, below)
+    sharpParts: graphics.sharpParts !== 'off', hairStrands: graphics.hairStrands !== 'off',
+    skinTexture: graphics.skinTexture !== 'off', faceLocks: graphics.faceLocks === 'on', liveBody: graphics.liveBody !== 'off',
     onStage: (stage, done) => {
       if (done) { charDone += __LOAD_BYTES__[stage]; current = null; }
       else { current = stage; charSeen = 0; whatEl.textContent = `Loading ${STAGE_NAMES[stage]}… (${STAGES.indexOf(stage) + 1} of 3)`; }
@@ -238,6 +292,14 @@ async function start() {
   };
   // ---- PLAYING THEM (player/player.ts): each is handed over as their body is made ----
   const player = new Player(ground);
+  // (their settings as Settings has them, as GDM's main.ts sets them at the start)
+  const training = () => ({ fitness: graphics.trainFitness / 100, endurance: graphics.trainEndurance / 100,
+    recovery: graphics.trainRecovery / 100, strength: graphics.trainStrength / 100 });
+  player.setVolume(graphics.soundVolume / 100);
+  player.setTraining(training());
+  player.rig.setFov(graphics.fovThird, graphics.fovFirst);
+  player.rig.setZoom(graphics.zoomThird);
+  player.gameHoursPerSecond = graphics.gameSpeed / 3600;
   couple.driven = true;
   const handOver = () => {
     const b = couple.bodies();
@@ -253,21 +315,67 @@ async function start() {
   // ---- GDM'S CONTROLS ON SCREEN (vendor/gdm/src/ui/hud.ts, unchanged; what Mow & Grow has no use for yet is hidden in
   // style.css): the MOVE stick with its five rings and the TOP PACE curve over it (bottom left), the view switch and
   // the camera stick in first person (bottom right / left), CAM (the camera styles: follow, shoulder, orbit, top, drone,
-  // cinematic, sides), 🔄 swap (top right), the vitals card and the readout (top left).
-  // Its settings start as GDM's own start (GDM's Settings are not ours: none of its saved choices are read here); the
-  // TOP PACE is ours, kept on this phone.
-  const graphics = loadHeroineSettings(new URLSearchParams('heroine=fast'));
-  const PACE_CAP_KEY = 'mg.paceCap';
-  try { const saved = Number(localStorage.getItem(PACE_CAP_KEY)); if (saved >= 1 && saved <= 4) graphics.paceCap = Math.round(saved); } catch { /* (private browsing) */ }
+  // cinematic, sides), 🔄 swap and ⚙ Settings (top right), the vitals card and the readout (top left).
   let cameraStyle: CameraStyle = 'follow';
+  const DEBUG_KEY = 'mg.debug';
+  let debug = false;
+  try { debug = localStorage.getItem(DEBUG_KEY) === '1'; } catch { /* (private browsing) */ }
+  // 🤰 HER PREGNANCY AND BELLY, a test for now (quests and the story will set them): her milk follows her belly
+  // (characters/smiths.ts). PREGNANCY IS OFF to begin with (Joshua, 2026-11-28). GDM's Settings -> PREGNANCY: on or
+  // off, her belly on a slider (0-200%), and a story step either way (−1% / +1%), each a step at a time:
+  //   Not pregnant  -> +  -> 0 %, pregnant  -> +  -> 1 %, pregnant  -> ...      and − the other way.
+  graphics.belly = couple.belly;
+  graphics.pregnant = couple.pregnant ? 'on' : 'off';
+  const stepBelly = (by: number) => {
+    if (by > 0 && !couple.pregnant) couple.setPregnant(true);             // (not pregnant -> pregnant, at the belly she has)
+    else if (by < 0 && couple.pregnant && couple.belly <= 0) couple.setPregnant(false); // (0 %, pregnant -> not pregnant)
+    else couple.setBelly(couple.belly + by);
+    graphics.belly = couple.belly;
+    graphics.pregnant = couple.pregnant ? 'on' : 'off';
+    hud.showBelly(couple.belly, couple.pregnant);
+  };
+  /** FOOD & DRINK (GDM's test buttons, its portions: GDM main.ts INTAKE): millilitres, and the seconds it takes. */
+  const INTAKE = {
+    snack: [150, 0, 3], smallMeal: [400, 0, 6], fullMeal: [700, 0, 10],
+    sip: [0, 100, 1.5], bottle: [0, 500, 5], canteen: [0, 1000, 8],
+  } as const;
+  // EVERY ROW KEPT IN SETTINGS, AT ONCE (as GDM's main.ts `onGraphicsChange`), and kept on this phone (keepSetting)
+  const onGraphicsChange = <K extends keyof HeroineSettings>(key: K, value: HeroineSettings[K]): void => {
+    graphics[key] = value;
+    keepSetting(key, value);
+    if (key === 'paceCap') { try { localStorage.setItem(PACE_CAP_KEY, String(value)); } catch { /* (private browsing) */ } }
+    else if (key === 'pregnant') { couple.setPregnant(value === 'on'); hud.showBelly(couple.belly, couple.pregnant); }
+    else if (key === 'belly') { couple.setBelly(value as number); hud.showBelly(couple.belly); }
+    else if (key === 'detail') couple.setDetail(graphics.detail);
+    else if (key === 'targetFps') couple.setTargetFps(graphics.targetFps);
+    else if (key === 'sharpness') { renderer.setPixelRatio(pixelRatio()); drawnW = drawnH = 0; resize(); }
+    else if (key === 'characterTextures') void setTextureCaps({ character: graphics.characterTextures, world: graphics.worldTextures });
+    else if (key === 'skinShine') couple.setSkinShine(skinOilyOf(graphics.skinShine));
+    else if (key === 'trainFitness' || key === 'trainEndurance' || key === 'trainRecovery' || key === 'trainStrength') player.setTraining(training());
+    else if (key === 'soundVolume') player.setVolume(graphics.soundVolume / 100);
+    else if (key === 'breathVolume') player.breathVolume = graphics.breathVolume / 100;
+    else if (key === 'vitalsStyle') vitalsPanel.setStyle(graphics.vitalsStyle);
+    else if (key === 'vitalsShown') vitalsPanel.setShown(graphics.vitalsShown);
+    else if (key === 'units') vitalsPanel.setUnits(graphics.units);
+    else if (key === 'fovThird' || key === 'fovFirst') player.rig.setFov(graphics.fovThird, graphics.fovFirst);
+    else if (key === 'zoomThird') player.rig.setZoom(graphics.zoomThird);
+    else if (key === 'gameSpeed') player.gameHoursPerSecond = graphics.gameSpeed / 3600;
+    // (chosen as they are made: the game starts again with it, letting go of the graphics first: GDM's core/restart.ts)
+    else if ((RELOAD_KEYS as readonly string[]).includes(key)) { hud.showNotice('Reloading…'); window.setTimeout(restartGame, 400); }
+    // (bellyUnlocked: the slider's range, the panel's own; the eye and the sensitivities: read every frame, below)
+  };
   const hud = new Hud(document.getElementById('ui')!, controls, {
-    debug: true,
-    onDebugChange: () => {},
-    graphics,
-    onGraphicsChange: (key, value) => {
-      (graphics as unknown as Record<string, unknown>)[key] = value;
-      if (key === 'paceCap') { try { localStorage.setItem(PACE_CAP_KEY, String(value)); } catch { /* (private browsing) */ } }
+    debug,
+    // ("Show full readout": shown or hidden at once, kept on this phone, as GDM)
+    onDebugChange: (on) => {
+      debug = on;
+      hud.setDebug(on);
+      try { localStorage.setItem(DEBUG_KEY, on ? '1' : '0'); } catch { /* (private browsing) */ }
     },
+    graphics,
+    bellyText: (percent) => player.bellyText(percent, couple.pregnant),
+    onBellyStep: (by) => stepBelly(by),
+    onGraphicsChange,
     onToggleView: () => { if (flying) setFlying(false); player.toggleView(); applyView(); },
     onCameraStyle: () => {
       cameraStyle = CAMERA_STYLES[(CAMERA_STYLES.indexOf(cameraStyle) + 1) % CAMERA_STYLES.length];
@@ -280,7 +388,16 @@ async function start() {
       hud.setSwap(player.who === 'kimberly' ? 'Mark' : 'Kimberly');
       hud.showNotice(`Now playing: ${player.who === 'kimberly' ? 'Kimberly' : 'Mark'}`);
     },
-    onDomeDebug: () => {},
+    onIntake: (action) => {
+      if (action === 'hungry' || action === 'thirsty' || action === 'tired' || action === 'needToGo' || action === 'needToGo2') player.setNeed(action);
+      else if (action === 'bathroom') player.bathroom();
+      else if (action === 'sleep8') player.sleep(8);
+      else if (action in INTAKE) { const [food, water, seconds] = INTAKE[action as keyof typeof INTAKE]; player.eat(food, water, seconds); }
+    },
+    // (of GDM's test tools only Get wet is here: no dome)
+    onDomeDebug: (action) => { if (action === 'wet') player.soak(); },
+    // (TEST TOOLS -> Ground colours: made, so every row of GDM's is there, but greyed out here: settingsFit.ts)
+    onGroundColour: () => {},
   });
   /** The view as GDM's `applyView`: the camera style (third person), their head hidden in first, the HUD told. */
   const applyView = (): void => {
@@ -289,24 +406,26 @@ async function start() {
     hud.setCameraStyle(CAMERA_STYLE_NAMES[cameraStyle]);
   };
   applyView();
-  // OUR ⚙ SETTINGS (index.html): opened and closed by the gear; "Show full readout" kept on this phone (off at first)
-  const gearBtn = document.getElementById('mgGear')!, settingsPanel = document.getElementById('mgSettings')!;
-  document.getElementById('ui')!.appendChild(gearBtn.parentElement!); // (over GDM's controls, which came in after it)
-  gearBtn.addEventListener('click', () => {
-    settingsPanel.hidden = !settingsPanel.hidden;
-    gearBtn.classList.toggle('is-down', !settingsPanel.hidden);
-  });
-  const DEBUG_KEY = 'mg.debug', debugBox = document.getElementById('debugBox') as HTMLInputElement;
-  try { debugBox.checked = localStorage.getItem(DEBUG_KEY) === '1'; } catch { /* (private browsing) */ }
-  hud.setDebug(debugBox.checked);
-  debugBox.addEventListener('change', () => {
-    hud.setDebug(debugBox.checked);
-    try { localStorage.setItem(DEBUG_KEY, debugBox.checked ? '1' : '0'); } catch { /* (private browsing) */ }
-  });
-  // GDM'S VITALS CARD (vitals/vitalsPanel.ts), top left where GDM has it (`topSlot`), for the one played
+  // GDM'S VITALS CARD (vitals/vitalsPanel.ts), top left where GDM has it (`topSlot`), for the one played, in the style,
+  // stats and units Settings -> HUD says
   const vitalsPanel = new VitalsPanel();
+  vitalsPanel.setStyle(graphics.vitalsStyle);
+  vitalsPanel.setShown(graphics.vitalsShown);
+  vitalsPanel.setUnits(graphics.units);
   hud.topSlot().appendChild(vitalsPanel.element);
-  flyBtn.addEventListener('click', () => {
+
+  // ---- ⚙ SETTINGS: GDM'S OWN PANEL, FITTED TO THIS GAME (ui/settingsFit.ts), with our own rows in it ----
+  const panel = document.querySelector<HTMLElement>('#ui .gd-settings')!;
+  const fitted = fitSettings(panel, {
+    version: `Mow & Grow v${__MG_VERSION__} · ${__BUILD_ID__}`,
+    clearSaved: () => void clearSavedFiles(),
+  });
+  // WORLD (after GDM's rows): the 1 m lidar ground round Wailua on or off (to compare with the island's old ~13.7 m)
+  fitted.world.choice('Wailua ground', [['1 m lidar', true], ['Off (old ground)', false]] as const, heights.detailOn, (on) => terrain.setDetail(on));
+  fitted.world.note('The 1 m lidar ground round Wailua (a 3.5 km square: the home lot, the beach, the river mouth), or the island\'s old ground (about 14 m) there, to compare. Changes at once.');
+  // MOW & GROW TESTS: the free camera, places to jump to, its speeds and walking
+  fitted.tests.part('MOW & GROW TESTS');
+  const toggleFly = () => {
     if (!flying) {
       // the free camera starts where the player's camera is, looking the same way
       const c = player.rig.camera, d = new THREE.Vector3();
@@ -314,61 +433,91 @@ async function start() {
       fly.lookFrom(c.position.clone(), c.position.clone().add(d));
     }
     setFlying(!flying);
-  });
-  // (keys: V the view, as GDM; and ours: Tab or R swaps, F the free camera)
+  };
+  [flyButton] = fitted.tests.buttons([['🎥 Free cam', toggleFly]]);
+  fitted.tests.buttons([['🏠 Home lot', () => go('home')], ['🏖️ Arrival', () => go('arrival')], ['🏝️ Islet', () => go('islet')], ['🗺️ Island', () => go('overview')]]);
+  const speeds = [4, 15, 80, 400];
+  const speedButtons = fitted.tests.buttons(speeds.map((v, i) => [['🚶', '🚗', '🚁', '✈️'][i], () => { fly.speed = v; showSpeed(); }] as const), 'fly-only');
+  const showSpeed = () => speedButtons.forEach((b, i) => b.classList.toggle('is-on', speeds[i] === fly.speed));
+  showSpeed();
+  [walkButton] = fitted.tests.buttons([['🧍 Walk', () => { fly.walk = !fly.walk; walkButton?.classList.toggle('is-on', fly.walk); }]], 'fly-only');
+  fitted.tests.note('🎥 Free cam: fly round the island (the MOVE stick, drag to look, ▲ ▼ up and down; on a computer W A S D, Space / C, the wheel). The places jump the free camera there. While it flies: its speed, and 🧍 to walk on the ground. Tap 🎥 again, the view switch or 🔄 to play again.');
+  // (the ±1% story steps keep going while held, as before: after half a second, 10 steps a second, then 25 after two
+  //  seconds; the first step is GDM's own tap)
+  for (const b of panel.querySelectorAll<HTMLButtonElement>('.gd-debug-row > button')) {
+    const by = b.textContent?.includes('story event') ? 1 : b.textContent?.includes('after the birth') ? -1 : 0;
+    if (!by) continue;
+    let timer = 0, began = 0;
+    const tick = () => { stepBelly(by); timer = window.setTimeout(tick, performance.now() - began > 2500 ? 40 : 100); };
+    b.addEventListener('pointerdown', () => { began = performance.now(); clearTimeout(timer); timer = window.setTimeout(tick, 500); });
+    for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) b.addEventListener(end, () => clearTimeout(timer));
+  }
+
+  // (keys: V the view, as GDM; and ours: Tab or R swaps, F the free camera; none while paused)
   addEventListener('keydown', (e) => {
-    if (e.repeat) return;
+    if (e.repeat || pause?.paused) return;
     if (e.code === 'KeyV') { if (flying) setFlying(false); player.toggleView(); applyView(); }
     else if (e.code === 'Tab' || e.code === 'KeyR') { e.preventDefault(); if (flying) setFlying(false); else { player.swap(); applyView(); } }
-    else if (e.code === 'KeyF') flyBtn.click();
+    else if (e.code === 'KeyF') toggleFly();
   });
-  // 🤰 HER PREGNANCY AND BELLY, a test for now (quests and the story will set them): her milk follows her belly
-  // (characters/smiths.ts). PREGNANCY IS OFF to begin with (Joshua, 2026-11-28); the buttons go one step at a time:
-  //   Not pregnant  -> +  -> 0 %, pregnant  -> +  -> 1 %, pregnant  -> ...      and − the other way.
-  // (1 % a tap, as GDM's; HELD, it keeps going: after half a second, 10 steps a second, then 25 after two seconds)
-  const bellyText = document.getElementById('bellyText')!;
-  const showBelly = () => { bellyText.textContent = `🤰 ${player.bellyText(couple.belly, couple.pregnant)}`; };
-  const stepBelly = (by: number) => {
-    if (by > 0 && !couple.pregnant) couple.setPregnant(true);             // (not pregnant -> pregnant, at the belly she has)
-    else if (by < 0 && couple.pregnant && couple.belly <= 0) couple.setPregnant(false); // (0 %, pregnant -> not pregnant)
-    else couple.setBelly(couple.belly + by);
-    showBelly();
-  };
-  const holdStep = (id: string, step: number) => {
-    const b = document.getElementById(id)!;
-    let timer = 0, began = 0;
-    const tick = () => {
-      stepBelly(step);
-      timer = window.setTimeout(tick, performance.now() - began > 2500 ? 40 : 100);
-    };
-    b.addEventListener('pointerdown', (e) => {
-      b.setPointerCapture(e.pointerId);
-      began = performance.now();
-      stepBelly(step);
-      timer = window.setTimeout(tick, 500);
-    });
-    const stop = () => { clearTimeout(timer); };
-    b.addEventListener('pointerup', stop);
-    b.addEventListener('pointercancel', stop);
-  };
-  holdStep('bellyDown', -1);
-  holdStep('bellyUp', 1);
-  showBelly();
   go('couple');
   setFlying(false); // (but the game starts playing her)
 
-  const compareBtn = document.getElementById('compareBtn')!;
-  compareBtn.classList.add('on');
-  compareBtn.addEventListener('click', () => {
-    terrain.setDetail(!heights.detailOn);
-    compareBtn.textContent = heights.detailOn ? '🔍 1 m: on' : '🔍 1 m: off (old ground)';
-    compareBtn.classList.toggle('on', heights.detailOn);
+  // ---- PAUSING (GDM's pauseMenu.ts), made as play starts (below): held upright, the game pauses behind the rotate
+  // cover; turned back, PAUSED waits with Resume and Settings. While paused nothing moves and no game time passes.
+  let pause: Pause | null = null;
+  const snapshotCanvas = document.createElement('canvas');
+  /** The still picture for the upright cover's strip: drawn once more, copied down small (GDM: SNAPSHOT_WIDTH 480). */
+  const snapshot = (): string | null => {
+    drawFrame();
+    const from = renderer.domElement, k = Math.min(1, 480 / from.width);
+    snapshotCanvas.width = Math.max(1, Math.round(from.width * k));
+    snapshotCanvas.height = Math.max(1, Math.round(from.height * k));
+    snapshotCanvas.getContext('2d')?.drawImage(from, 0, 0, snapshotCanvas.width, snapshotCanvas.height);
+    return snapshotCanvas.toDataURL('image/jpeg', 0.7);
+  };
+  // STARTING AGAIN (Settings -> Edit controls -> Reset, Clear saved files): the graphics let go first, then a reload
+  // (GDM's core/restart.ts: a reload while the old game is still on the graphics chip has two at once)
+  setRestart(() => {
+    renderer.setAnimationLoop(null);
+    renderer.dispose();
+    renderer.forceContextLoss();
+    window.setTimeout(() => location.reload(), 150);
   });
 
   // ---- the frame loop ----
-  let last = performance.now(), fps = 60, shown = 0, loaded = false, elapsed = 0;
+  let last = performance.now(), fps = 60, shown = 0, loaded = false, elapsed = 0, wasPaused = false;
+  /**
+   * DRAWN NEAR (0, 0): the world and the camera moved back by the floating origin just for drawing (see the top), and
+   * back to true metres at once: the game reads world spots from the drawn objects, such as their eyes for the
+   * first-person camera, so between frames nothing may stay moved. (Also the paused game's still picture.)
+   */
+  function drawFrame(): void {
+    origin.set(Math.round(camera.position.x / ORIGIN_GRID) * ORIGIN_GRID, Math.round(camera.position.z / ORIGIN_GRID) * ORIGIN_GRID);
+    world.position.set(-origin.x, 0, -origin.y);
+    ocean.origin.copy(origin);
+    camera.position.x -= origin.x; camera.position.z -= origin.y;
+    renderer.render(scene, camera);
+    camera.position.x += origin.x; camera.position.z += origin.y;
+    world.position.set(0, 0, 0);
+    world.updateMatrixWorld(true);
+  }
   renderer.setAnimationLoop(() => {
-    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+    const now = performance.now();
+    // PAUSED (the phone held upright, or PAUSED waiting for Resume: GDM's pauseMenu.ts): no time passes. `last` is kept
+    // at "now", so the game carries on from this instant when it resumes (nothing jumps); anything dragged meanwhile is
+    // thrown away; the still picture is drawn again only when it is wanted (after the screen changed size, now and then).
+    if (pause?.paused) {
+      last = now;
+      wasPaused = true;
+      player.setPaused(true);
+      controls.takeLookX(); controls.takeLookY(); controls.takeZoom(); controls.takeClicks();
+      resize();
+      if (pause.wantsPicture(now)) drawFrame();
+      return;
+    }
+    if (wasPaused) { wasPaused = false; player.setPaused(false); }
+    const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     elapsed += dt;
@@ -416,22 +565,23 @@ async function start() {
     fog.far = Math.max(48000, alt * 3.2);
     if (Math.abs(camera.far - fog.far * 1.25) > 1000) { camera.far = fog.far * 1.25; camera.updateProjectionMatrix(); }
     terrain.update(fly.pos, 7); // (up to 7 ms a frame building ground: the rest is drawing)
-    // 5. DRAWN NEAR (0, 0): the world and the camera moved back by the floating origin just for drawing (see the top)
-    origin.set(Math.round(camera.position.x / ORIGIN_GRID) * ORIGIN_GRID, Math.round(camera.position.z / ORIGIN_GRID) * ORIGIN_GRID);
-    world.position.set(-origin.x, 0, -origin.y);
-    ocean.origin.copy(origin);
-    camera.position.x -= origin.x; camera.position.z -= origin.y;
-    renderer.render(scene, camera);
-    camera.position.x += origin.x; camera.position.z += origin.y;
-    // (and back to true metres at once: the game reads world spots from the drawn objects, such as their eyes for the
-    //  first-person camera, so between frames nothing may stay moved)
-    world.position.set(0, 0, 0);
-    world.updateMatrixWorld(true);
-    // the loading screen goes once the couple are in and the ground round the camera is built
+    // 5. DRAWN NEAR (0, 0): drawFrame (above)
+    drawFrame();
+    // the loading screen goes once the couple are in and the ground round the camera is built; then the game is PLAYING:
+    // the pause menu is made (a phone held upright at this moment starts paused), and the screen measured afresh (a
+    // turn made while loading may have left the page at the old shape: GDM main.ts does the same)
     if (!loaded && coupleIn && terrain.waiting === 0) {
       loaded = true;
       document.getElementById('loading')!.classList.add('done');
       gameIsUp();
+      checkScreen();
+      refitNow();
+      pause = createPause({
+        stage, host: document.getElementById('ui')!,
+        snapshot,
+        // (whatever the player was holding is let go: the sticks back to their middles)
+        onPause: () => { controls.stickX = controls.stickY = controls.lookStickX = controls.lookStickY = 0; },
+      });
     }
     if (now - shown > 250) {
       shown = now;

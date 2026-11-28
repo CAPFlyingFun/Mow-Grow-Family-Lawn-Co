@@ -6,13 +6,22 @@ A stylized-realistic 3D family lawn-care business sim for desktop and mobile, se
 **Play / test:** https://capflyingfun.github.io/Mow-Grow-Family-Lawn-Co/ (Safari: Share -> Add to Home Screen. Open it once
 with a signal and let "💾 saved for offline: all" show in the corner: from then on it plays with no signal at all.)
 
-**Status:** step 1, the island viewer: the real island with 1 m lidar ground round Wailua, a free camera
-(phone: stick + drag to look + ▲▼; computer: WASD, drag, Space/C, wheel for speed), places to jump to,
-🧍 walk mode, and 🔍 to compare the 1 m ground with the old ~13.7 m.
+**Status:** the first playable: Kimberly and Mark on the island (Joshua's Character Builder characters, on GDM's fast
+body; her live body running), played GDM's way with GDM's own controls: the MOVE stick with its pace rings and top
+pace curve, the camera stick and view switch, CAM styles, 🔄 swap, the vitals card. Played on its side (landscape), as
+GDM: held upright the game pauses behind GDM's rotate cover.
 
-The couple, Kimberly and Mark Smith (Joshua's Character Builder characters, on GDM's fast body; her live body
-running), stand on the home lot: 👫 Couple to see them, 👫 Walk them to walk them round a circle, 🤰 −1% / +1% (hold to keep going) to
-test her belly (her milk follows it: none to 30 %, full at 130 %).
+⚙ **Settings** is GDM's own panel, every row of it (`src/ui/settingsFit.ts`), with **Edit controls** (GDM's: drag and
+size every control, kept on the phone) and our MOW & GROW TESTS (🎥 the free camera round the island, places to jump to,
+its speeds, 🧍 walk). Working now: Game speed and the 1 m ground, Kimberly's detail, frame rate, sharpness, texture sizes,
+skin depth, hair strands, live body and sharp parts (these four reload the game), pregnancy and her belly (±1% held keeps
+going), skin shine, the vitals card, sound, camera, food and drink, the bathroom squat, get wet, training and clearing
+the saved files. The rest is GREYED OUT with the reason under it (no sky, trees, rivers, shadows, outfits, toilet, house
+or minds here yet). Choices are kept on the phone (`mg.settings`).
+
+**Unlocking a greyed row** (when the game gets what it needs): take its line out of `UNAVAILABLE` in
+`src/ui/settingsFit.ts`, and make it do its job in `main.ts` `onGraphicsChange` (GDM's own `main.ts` shows how each is
+wired). The panel's rows themselves are GDM's (`vendor/gdm/src/ui/hud.ts`): never edit them here.
 
 Next: roads, houses and waterways.
 

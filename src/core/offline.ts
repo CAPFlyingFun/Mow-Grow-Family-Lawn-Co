@@ -67,3 +67,20 @@ export function savedLine(): string {
   if (!kept.all) return '';
   return kept.kept >= kept.all ? '💾 saved for offline: all' : `💾 saved for offline: ${kept.kept} of ${kept.all} files`;
 }
+
+/**
+ * CLEAR SAVED FILES (Settings -> TEST TOOLS; GDM's own button, core/freshStart.ts, made for this game): everything Mow &
+ * Grow keeps on this phone (its stores, 'mg-…', and its service worker) is let go, then the game starts again and
+ * downloads it all. Its settings are kept. Only this game's: other games on the same site keep theirs.
+ */
+export async function clearSavedFiles(): Promise<void> {
+  try {
+    for (const name of await caches.keys()) if (name.startsWith('mg-')) await caches.delete(name);
+  } catch { /* (no stores here) */ }
+  try {
+    const scope = new URL(import.meta.env.BASE_URL, location.href).href;
+    for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === scope) await r.unregister();
+  } catch { /* (no service worker here) */ }
+  const { restartGame } = await import('../../vendor/gdm/src/core/restart');
+  restartGame();
+}

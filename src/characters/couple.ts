@@ -17,6 +17,8 @@ import * as THREE from 'three';
 import type { FastHeroine } from '../../vendor/gdm/src/heroine/fast/fastHeroine';
 import type { LiveBody } from '../../vendor/gdm/src/heroine/fast/liveBody';
 import type { BuilderRoom } from '../../vendor/gdm/src/heroine/builderRoom';
+import type { DetailChoice } from '../../vendor/gdm/src/heroine/heroineSettings';
+import type { TargetFps } from '../../vendor/gdm/src/heroine/fast/autoDetail';
 import { KIMBERLY, KIMBERLY_START_BELLY, MARK, milkForBelly, registerSmiths } from './smiths';
 
 /** The couple's three big loads, in order (the loading screen names them). */
@@ -29,6 +31,19 @@ export interface CoupleOptions {
   gapMs?: number;
   /** Each load as it starts (done = false) and as it finishes (done = true). */
   onStage?: (stage: CoupleStage, done: boolean) => void;
+  /** Kimberly's detail and the frame rate it holds (Settings -> HEROINE: GDM's Detail and Target FPS). */
+  detail?: DetailChoice;
+  targetFps?: TargetFps;
+  /** How shiny their bare skin is, -1 dry .. 0 natural .. 1 oily (Settings -> Skin shine, GDM's `skinOilyOf`). */
+  skinOily?: number;
+  /** Settings -> HEROINE, chosen as they are made (GDM's FastHeroine options; changing one reloads, main.ts): her face,
+   *  bust and belly kept sharp (hers only: Mark keeps his own), hair as strands, skin depth, the braid's face locks. */
+  sharpParts?: boolean;
+  hairStrands?: boolean;
+  skinTexture?: boolean;
+  faceLocks?: boolean;
+  /** Her live body (the builder's hidden body: baby, kicks, milk); off, she is her baked shape only. */
+  liveBody?: boolean;
 }
 
 export interface Couple {
@@ -51,6 +66,11 @@ export interface Couple {
   readonly pregnant: boolean;
   /** where they stand (the middle of their circle) */
   readonly spot: THREE.Vector3;
+  /** Settings -> HEROINE (GDM's rows, at once): Kimberly's detail and target frame rate (Mark keeps his own light
+   *  level, as GDM's John), and both their skin's shine. */
+  setDetail(detail: DetailChoice): void;
+  setTargetFps(fps: TargetFps): void;
+  setSkinShine(oily: number): void;
   /** Their bodies (null until made), for the player controller (player/player.ts). */
   bodies(): { kimberly: FastHeroine | null; mark: FastHeroine | null };
   /** Where each one stands while standing still (x, z) and the way they face (yaw): where play starts. */
@@ -74,7 +94,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   let her: FastHeroine | null = null, him: FastHeroine | null = null;
   let live: (LiveBody & { builderRoom?: BuilderRoom }) | null = null;
   let herStage = 'waiting', himStage = 'waiting', liveStage = 'waiting';
-  let walking = false, angle = 0, belly = KIMBERLY_START_BELLY, pregnant = false;
+  let walking = false, angle = 0, belly = KIMBERLY_START_BELLY, pregnant = false, skinOily = options.skinOily ?? 0;
   const gear: THREE.Object3D[] = [];
   const hideGear = (root: THREE.Object3D) => root.traverse((o) => { if (GEAR_NAMES.has(o.name)) gear.push(o); });
 
@@ -101,9 +121,11 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     const { LOOKS } = await import('../../vendor/gdm/src/heroine/looks');
     // ---- Kimberly ----
     try {
-      her = await createFastHeroine({ renderer, scene, look: KIMBERLY, detail: 'auto', targetFps: 30,
+      her = await createFastHeroine({ renderer, scene, look: KIMBERLY, detail: options.detail ?? 'auto', targetFps: options.targetFps ?? 30,
+        sharpParts: options.sharpParts ?? true, hairStrands: options.hairStrands ?? true, skinTexture: options.skinTexture ?? true, faceLocks: options.faceLocks ?? false,
         onProgress: (s) => { herStage = s; } });
       her.setGround?.(ground);
+      her.setSkinShine?.(skinOily);
       place(her, -1);
       hideGear(her.root);
       (options.holder ?? scene).add(her.root);
@@ -113,7 +135,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     await gap();
     // ---- her live body ----
     stage('live', false);
-    if (her) {
+    if (her && options.liveBody !== false) {
       try {
         const { openLiveBody } = await import('../../vendor/gdm/src/heroine/fast/liveBody');
         live = await openLiveBody(renderer, LOOKS[KIMBERLY], (s) => { liveStage = s; });
@@ -131,8 +153,10 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     stage('mark', false);
     try {
       him = await createFastHeroine({ renderer, scene, look: MARK, detail: 1, targetFps: 30, sharpParts: false,
+        hairStrands: options.hairStrands ?? true, skinTexture: options.skinTexture ?? true, faceLocks: options.faceLocks ?? false,
         headDetail: 100, handsDetail: 15, oneLevel: true, onProgress: (s) => { himStage = s; } });
       him.setGround?.(ground);
+      him.setSkinShine?.(skinOily);
       place(him, 1);
       hideGear(him.root);
       (options.holder ?? scene).add(him.root);
@@ -153,6 +177,9 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     get belly() { return belly; },
     get pregnant() { return pregnant; },
     setPregnant(on) { pregnant = on; her?.setPregnant?.(on); },
+    setDetail(detail) { her?.setDetail?.(detail); },
+    setTargetFps(fps) { her?.setTargetFps?.(fps); },
+    setSkinShine(oily) { skinOily = oily; her?.setSkinShine?.(oily); him?.setSkinShine?.(oily); },
     status() {
       const l = her?.liveInfo();
       return `Kimberly: ${herStage} · ${pregnant ? 'pregnant' : 'not pregnant'} · belly ${belly}% · milk ${milkForBelly(belly)}%` +

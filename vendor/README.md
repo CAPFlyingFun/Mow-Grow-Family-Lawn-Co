@@ -7,7 +7,7 @@
 
 **Only the files they need** (292, found by following their imports from `createFastHeroine`, `openLiveBody`,
 `LOOKS`, and for playing them `Pace`, `PlayerMotion`, `BodyTurn`, `CameraRig`, `HeroineVitals`, `VitalsPanel`,
-`BreathSound`, `Sound`, `PregnancyPlan`, `Hud` and `Controls`, type-only imports included; plus `ui/hud.css`), each copied unchanged to the same path. Nothing else of either repo.
+`BreathSound`, `Sound`, `PregnancyPlan`, `Hud` and `Controls`, type-only imports included; plus `ui/hud.css`), each copied unchanged to the same path. Since v0.7.0 also GDM's pause menu and its Settings -> Edit controls (`ui/pauseMenu.ts`, `ui/pauseMenu.css`, `ui/layoutEditor.ts`, the same commit). Nothing else of either repo.
 
 **Their files are this game's own:** `public/charb/` (the 18 builder files the Smiths load, copied unchanged from
 GDM's `Char_B/public`, listed in `public/charb/FILES.json`) and `public/heroines/kimberly/`, `mark/` (their baked
@@ -18,7 +18,7 @@ stops the build with a message if a re-copy no longer fits): the builder finds i
 hands out its hidden builder room, and the room its control panel, so Kimberly's milk can be set.
 
 **THE BOUNDARY:** the game talks to them only through `src/characters/couple.ts`, `smiths.ts` and
-`src/player/player.ts` (which links the playing pieces up as GDM's `main.ts` does), and the vitals panel, `Hud` and `Controls` in `main.ts` (what of the HUD has no use here yet is hidden in `src/style.css`, never changed in its files) (`createFastHeroine`,
+`src/player/player.ts` (which links the playing pieces up as GDM's `main.ts` does), and the vitals panel, `Hud`, `Controls`, the pause menu and the controls editor in `main.ts` (what of the HUD has no use here yet is hidden in `src/style.css`, and GDM's Settings panel is fitted to this game by `src/ui/settingsFit.ts` once made: never changed in its files) (`createFastHeroine`,
 `openLiveBody`, `LOOKS`, `LOOK_GEAR`, `setPosition`, `setYaw`, `setGround`, `setWalk`, `setBelly`, `update`). To update: copy the same files again from a newer GDM
 commit (and any new ones their imports now reach), change the commits above, build, and test. Fixes belong in GDM
 (or the builder) first, then are copied here.

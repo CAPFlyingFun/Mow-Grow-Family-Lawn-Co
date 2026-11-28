@@ -14,8 +14,17 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   </head>
   <body>
-    <div id="app"></div>
-
+    <!-- THE STAGE (GDM's #stage, index.html): the 3D view and the controls over it, the full screen. The game is played
+         on its side (landscape): held upright, the rotate cover below covers everything and the game pauses. -->
+    <div id="stage">
+      <div id="app"></div>
+      <!-- THE CONTROLS: GDM's own (vendor/gdm/src/ui/hud.ts, made in here by main.ts): the MOVE stick with its pace
+           rings and the top pace curve (bottom left), the camera stick and the view switch, CAM, 🔄 swap and ⚙ Settings
+           (top right), the vitals card and the readout (top left). Touches pass through the gaps to the 3D view.
+           Settings is GDM's own panel, fitted to this game (src/ui/settingsFit.ts); Settings -> Edit controls moves
+           and sizes every control (GDM's layoutEditor.ts). -->
+      <div id="ui"></div>
+    </div>
 
     <!-- The loading screen: in the middle, with how much is in, how fast, and how long is left -->
     <div id="loading" class="loading">
@@ -36,49 +45,39 @@
     <!-- No signal: a small note (src/core/offline.ts) -->
     <div id="offlineNote" class="offline-note hidden"></div>
 
-    <!-- THE CONTROLS: GDM's own (vendor/gdm/src/ui/hud.ts, made by main.ts in here): the MOVE stick with its pace
-         rings and the top pace over it (bottom left), the view switch and the camera style (bottom right), 🔄 swap
-         (top right), the vitals card and the readout (top left). Touches pass through the gaps to the 3D view. -->
-    <div id="ui">
-      <!-- OUR ⚙ SETTINGS, where GDM has its gear (left of it, GDM's 🔄): GDM's own Settings are GDM's (its map, dome,
-           outfits), so Mow & Grow has its own, in GDM's look (its .gd-button / .gd-settings styles). For now: the full
-           readout, and our tests (the free camera, her pregnancy and belly, places, the free camera's speeds). -->
-      <div class="gd-hud mg-layer">
-        <button id="mgGear" class="gd-button gd-gear" aria-label="Settings">⚙</button>
-        <div id="mgSettings" class="gd-settings mg-settings" hidden>
-          <h2>SETTINGS</h2>
-          <label class="mg-check"><input id="debugBox" type="checkbox"> <span>Show full readout</span></label>
-          <h2 class="gd-settings-part">TESTS</h2>
-          <div class="row">
-            <button id="flyBtn" class="chip">🎥 Free cam</button>
-          </div>
-          <div class="row">
-            <button id="bellyDown" class="chip">−</button>
-            <span id="bellyText" class="chip chip-text">🤰 Not pregnant</span>
-            <button id="bellyUp" class="chip">+</button>
-          </div>
-          <div class="row">
-            <button class="chip" data-go="home">🏠 Home lot</button>
-            <button class="chip" data-go="arrival">🏖️ Arrival</button>
-            <button class="chip" data-go="islet">🏝️ Islet</button>
-            <button class="chip" data-go="overview">🗺️ Island</button>
-          </div>
-          <div class="row fly-only">
-            <button class="chip" data-speed="4">🚶</button>
-            <button class="chip" data-speed="15">🚗</button>
-            <button class="chip" data-speed="80">🚁</button>
-            <button class="chip" data-speed="400">✈️</button>
-            <button id="walkBtn" class="chip">🧍 Walk</button>
-            <button id="compareBtn" class="chip">🔍 1 m: on</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- the free camera's up and down (it uses GDM's MOVE stick to fly) -->
+    <!-- the free camera's up and down (it uses GDM's MOVE stick to fly; Settings -> MOW & GROW TESTS -> Free cam) -->
     <div class="updown fly-only">
       <button id="upBtn" class="round">▲</button>
       <button id="downBtn" class="round">▼</button>
+    </div>
+
+    <!-- THE ROTATE COVER, as GDM's (its index.html #rotate-cover): shown by the styles alone (src/style.css) whenever a
+         touch screen is held upright, over the loading screen and the game. While loading it says how far along it is
+         (main.ts copies the loading card's numbers in); once playing, the game is PAUSED (GDM's src/ui/pauseMenu.ts)
+         with Resume and Settings, and a still picture of the game in a strip at the bottom. -->
+    <div id="rotate-cover" role="alert">
+      <div class="rotate-top"><div class="rotate-box">
+        <div class="rotate-phone"></div>
+        <div class="rotate-title rotate-load">LOADING</div>
+        <p class="rotate-hint rotate-load">Mow &amp; Grow is played in landscape. Turn your phone on its side when it's ready.</p>
+        <div class="rotate-loading rotate-load">
+          <div class="rotate-line"><span id="rotateWhat">Loading the island…</span><b id="rotatePercent">0%</b></div>
+          <div class="load-bar"><i id="rotateFill"></i></div>
+          <div id="rotateSize" class="rotate-small">Starting…</div>
+          <div id="rotateVersion" class="rotate-small rotate-ver"></div>
+        </div>
+        <div class="rotate-title rotate-play">PAUSED</div>
+        <p class="rotate-hint rotate-play">Turn your phone on its side to keep playing.</p>
+        <p class="rotate-note">Nothing happening? Switch off rotation lock.</p>
+        <!-- the pause menu's buttons for an upright phone (wired up by GDM's pauseMenu.ts once the game has started) -->
+        <div class="rotate-pause">
+          <button class="rotate-resume" type="button">Resume<small>turn your phone on its side</small></button>
+          <button class="rotate-settings" type="button">Settings</button>
+          <div class="rotate-settings-slot"></div>
+        </div>
+      </div></div>
+      <!-- the game, as a still picture with the pause sign over it (pauseMenu.ts takes the picture) -->
+      <div class="rotate-strip"><img id="rotate-shot" alt=""><div class="rotate-strip-sign"><i></i><i></i></div></div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

@@ -55,9 +55,10 @@ const WINDED_IN = 0.6;
 const WET_HOLD = 120, WET_DRY = 30;
 /** Where the third-person zoom starts (GDM heroineSettings ZOOM_START_DEFAULT). */
 const ZOOM_START = 0.17;
-/** Their training, 0..1, until it is earned (GDM's Settings start: fitness 20, the rest 0). */
-const TRAINING = { fitness: 0.2, endurance: 0, recovery: 0, strength: 0 };
-/** Sound: the whole game's volume, and their breathing's (GDM SOUND_START: 80 and 70). */
+/** Their training, 0..1, until it is earned (GDM's Settings start: fitness 20, the rest 0; Settings -> TEST TOOLS). */
+export interface Training { fitness: number; endurance: number; recovery: number; strength: number }
+const TRAINING: Training = { fitness: 0.2, endurance: 0, recovery: 0, strength: 0 };
+/** Sound: the whole game's volume, and their breathing's (GDM SOUND_START: 80 and 70; Settings -> SOUND). */
 const MASTER_VOLUME = 0.8, BREATH_VOLUME = 0.7;
 /** The sea's surface (world/ocean.ts WATER_Y): the water over the ground under them wets them. */
 const SEA_Y = -0.4;
@@ -93,6 +94,12 @@ interface Kit {
   /** Seconds since they were last in the water. */
   wetFor: number;
   breath: BreathSound | null;
+  /** What they are eating or drinking now (Settings -> FOOD & DRINK, GDM main.ts `eating`): millilitres still to go
+   *  in, over the seconds left. */
+  eating: { food: number; water: number; seconds: number };
+  /** Seconds left squatting at the bathroom (Settings -> FOOD & DRINK -> Bathroom), held still; and the bowels too. */
+  squatLeft: number;
+  squatBowels: boolean;
 }
 
 export class Player {
@@ -107,8 +114,15 @@ export class Player {
   /** The stick's way last frame (to tell a turn right round: GDM's `turnedBack`, a pace lost). */
   private lastMoveX = 0;
   private lastMoveY = 0;
-  /** Game hours that pass each real second (hunger, thirst, sleepiness...): GDM's own pace until our clock sets it. */
+  /** Game hours that pass each real second (hunger, thirst, sleepiness...): Settings -> WORLD -> Game speed (6x). */
   gameHoursPerSecond = 6 / 3600;
+  /** Their breathing's loudness, 0..1 (Settings -> SOUND -> Breathing volume: read every frame, as GDM). */
+  breathVolume = BREATH_VOLUME;
+  /** The first-person eye moved forward and up from her eyes, metres (Settings -> CAMERA: read every frame, as GDM). */
+  eyeForward = 0;
+  eyeHigher = 0;
+  /** Their training (Settings -> TEST TOOLS): both of them, until it is earned. */
+  private training: Training = { ...TRAINING };
 
   constructor(private readonly ground: (x: number, z: number) => number) {
     this.rig.groundAt = ground;
@@ -125,13 +139,70 @@ export class Player {
     body.setFacing?.(turn); // (a body that turns its parts apart reads its turning every frame)
     const look = SMITH_LOOKS[who].body as { model?: string; lungs?: unknown; heart?: unknown };
     const vitals = new HeroineVitals({ age: AGE[who], weeks: 0, male: who === 'mark', ...lungsOfSave(look) });
-    vitals.fitness = TRAINING.fitness; vitals.endurance = TRAINING.endurance;
-    vitals.recovery = TRAINING.recovery; vitals.strength = TRAINING.strength;
+    this.train(vitals);
     this.kits[who] = {
       body, pace: new Pace(), motion, turn, turnInput: { view: 'third', look: null, move: null, hold: null, grip: false },
-      vitals, limits: NO_LIMITS, windedWeight: 0, wetFor: Infinity, breath: null,
+      vitals, limits: NO_LIMITS, windedWeight: 0, wetFor: Infinity, breath: null, eating: { food: 0, water: 0, seconds: 0 },
+      squatLeft: 0, squatBowels: false,
     };
     if (who === this.who) this.rig.faceAtOnce(yaw);
+  }
+
+  private train(v: HeroineVitals): void {
+    v.fitness = this.training.fitness; v.endurance = this.training.endurance;
+    v.recovery = this.training.recovery; v.strength = this.training.strength;
+  }
+
+  // ---- SETTINGS (GDM's rows, wired as GDM's main.ts does: main.ts `onGraphicsChange`) ----
+  /** SOUND -> Master volume, 0..1. */
+  setVolume(v: number): void { this.sound.setVolume(v); }
+  /** TEST TOOLS -> Fitness, Endurance, Recovery, Strength (0..1): both of them. */
+  setTraining(t: Training): void {
+    this.training = { ...t };
+    for (const k of Object.values(this.kits)) if (k) this.train(k.vitals);
+  }
+  /** Paused (the phone held upright: GDM's pauseMenu.ts): the sound stops with the game and carries on with it. */
+  setPaused(on: boolean): void { this.sound.setPaused(on); }
+  /** TEST TOOLS -> Get wet: the one played soaked (shiny skin for 2 minutes, then drying: GDM `wet`). */
+  soak(): void {
+    const k = this.kits[this.who];
+    if (!k) return;
+    k.body.soakSkin?.();
+    k.wetFor = 0;
+  }
+  /** FOOD & DRINK: the one played eats and drinks this much (mL), evenly over these seconds (GDM main.ts `intake`). */
+  eat(food: number, water: number, seconds: number): void {
+    const e = this.kits[this.who]?.eating;
+    if (!e) return;
+    e.food += food; e.water += water;
+    e.seconds = Math.max(e.seconds, 0) + seconds;
+  }
+  /** FOOD & DRINK -> Make hungry / thirsty / tired, Need to go (#2): the one played (GDM main.ts `intake`). */
+  setNeed(need: 'hungry' | 'thirsty' | 'tired' | 'needToGo' | 'needToGo2'): void {
+    const v = this.kits[this.who]?.vitals;
+    if (!v) return;
+    if (need === 'hungry') v.setFoodBar(0.25);
+    else if (need === 'thirsty') v.setWaterBar(0.25);
+    else if (need === 'needToGo') v.setBladder(350);
+    else if (need === 'needToGo2') v.setRectum(200);
+    else v.setEnergy(0.1);
+  }
+  /**
+   * FOOD & DRINK -> Bathroom: the one played squats where they stand (GDM's squat, where no toilet fits) for as long as
+   * their visit takes (GDM's `bathroomVisit`: 12 s with the bowels to go, else 5 s), held still, then emptied
+   * (`relieve`).
+   */
+  bathroom(): void {
+    const k = this.kits[this.who];
+    if (!k || k.squatLeft > 0) return;
+    const visit = k.vitals.bathroomVisit();
+    k.squatLeft = visit.seconds;
+    k.squatBowels = visit.bowels;
+    k.body.squatFor?.(visit.seconds);
+  }
+  /** FOOD & DRINK -> Sleep 8 hours: both sleep through it where they stand (GDM, until there are beds). */
+  sleep(gameHours: number): void {
+    for (const k of Object.values(this.kits)) k?.vitals.passTime(gameHours, true);
   }
 
   /** Has this one been handed over yet? */
@@ -210,9 +281,12 @@ export class Player {
       // 1. THEIR PACE (from what their body allowed last frame: GDM's order), up to the TOP PACE, then where it takes them
       k.pace.ceiling = f.paceCap;
       if (played && turnedBack) k.pace.turnedBack();
-      k.pace.step(dt, played ? push : 0, k.limits);
+      // (squatting at the bathroom: held still until they are done, then emptied)
+      const squatting = k.squatLeft > 0;
+      if (squatting) { k.squatLeft -= dt; if (k.squatLeft <= 0) { k.squatLeft = 0; k.vitals.relieve(k.squatBowels); } }
+      k.pace.step(dt, played && !squatting ? push : 0, k.limits);
       // (the stick relative to the camera: up is away from it; first person, where they look)
-      if (played && !drone) k.motion.update(dt, f.moveX, f.moveY, rig.mode === 'first' ? rig.yaw : rig.viewYaw, k.pace.speed);
+      if (played && !drone && !squatting) k.motion.update(dt, f.moveX, f.moveY, rig.mode === 'first' ? rig.yaw : rig.viewYaw, k.pace.speed);
       else k.motion.update(dt, 0, 0, k.turn.base, 0);
       // 2. WINDED: bent over through the pace's winded hold, eased in over WINDED_IN, straightened up after (GDM)
       const left = k.pace.holdLeft, rise = PACE_TUNING.windedRiseSeconds;
@@ -235,6 +309,17 @@ export class Player {
       k.wetFor = waterDepth > 0.02 ? 0 : k.wetFor + dt;
       const wet = k.wetFor <= WET_HOLD ? 1 : Math.max(0, 1 - (k.wetFor - WET_HOLD) / WET_DRY);
       k.vitals.step(dt, { speed: k.motion.speed, firing: false, ground: { x: k.motion.x, z: k.motion.z, y }, waterDepth, wet });
+      // (what they are eating or drinking goes in a little each frame, evenly over its seconds: GDM main.ts)
+      const e = k.eating;
+      if (e.seconds > 0) {
+        const share = Math.min(1, dt / e.seconds);
+        const food = e.food * share, water = e.water * share;
+        k.vitals.consume(food, water);
+        e.food -= food; e.water -= water; e.seconds -= dt;
+        if (e.seconds <= 0) { e.food = 0; e.water = 0; e.seconds = 0; }
+      }
+      // (the first-person eye where Settings -> CAMERA puts it: GDM reads it every frame)
+      if (played) k.body.setEyeOffset?.(this.eyeForward, this.eyeHigher);
       k.body.setWaterDepth?.(waterDepth);
       k.body.setVitals?.(k.vitals.reading);
       k.limits = k.vitals.reading;
@@ -256,7 +341,7 @@ export class Player {
       if (!k || !voice) continue;
       if (!k.breath) k.breath = new BreathSound(this.sound, voice, __MG_VERSION__);
       const metres = who === this.who && this.rig.mode === 'first' ? 0 : k.body.eye(this.eyeAt).distanceTo(this.rig.camera.position);
-      k.breath.update(k.vitals.reading, metres, BREATH_VOLUME);
+      k.breath.update(k.vitals.reading, metres, this.breathVolume);
     }
   }
 }
