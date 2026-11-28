@@ -445,6 +445,8 @@ async function start() {
   // WORLD (after GDM's rows): the 1 m lidar ground round Wailua on or off (to compare with the island's old ~13.7 m)
   fitted.world.choice('Wailua ground', [['1 m lidar', true], ['Off (old ground)', false]] as const, heights.detailOn, (on) => { terrain.setDetail(on); game?.roads.refresh(); });
   fitted.world.note('The 1 m lidar ground round Wailua (a 3.5 km square: the home lot, the beach, the river mouth), or the island\'s old ground (about 14 m) there, to compare. Changes at once.');
+  // (OpenStreetMap's licence, ODbL, asks for this credit wherever its roads are shown)
+  fitted.world.note('Roads: © OpenStreetMap contributors (openstreetmap.org/copyright), once the roads are fetched; a stand-in highway until then.');
   // THE BUSINESS'S CLOCK (game/core/clock.ts; GAME_DESIGN.md 6): how fast the working day runs
   const g = game;
   fitted.world.choice('Game clock', [['⏩ Fast (24-min day)', 'fast'], ['☕ Relaxed (1-hour day)', 'relaxed'], ['🌺 Real Hawaiʻi time', 'real']] as const,
