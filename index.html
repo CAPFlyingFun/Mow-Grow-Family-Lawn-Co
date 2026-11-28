@@ -13,8 +13,6 @@
   <body>
     <div id="app"></div>
 
-    <!-- Top left: the build, frames per second, where you are -->
-    <div id="readout" class="readout hidden"></div>
 
     <!-- The loading screen: in the middle, with how much is in, how fast, and how long is left -->
     <div id="loading" class="loading">
@@ -28,8 +26,11 @@
       </div>
     </div>
 
-    <!-- Top right: places to jump to, and the speed -->
-    <div class="top-right">
+    <!-- The top of the screen: the readout (the build, frames per second, where you are) and the buttons (places to
+         jump to, speeds, tests). Side by side when the screen is wide; one above the other when it's tall. -->
+    <div class="hud-top">
+      <div id="readout" class="readout hidden"></div>
+      <div class="buttons">
       <div class="row">
         <button class="chip" data-go="couple">👫 Couple</button>
         <button class="chip" data-go="home">🏠 Home lot</button>
@@ -49,6 +50,7 @@
         <button id="coupleWalkBtn" class="chip">👫 Walk them</button>
         <button id="walkBtn" class="chip">🧍 Walk</button>
         <button id="compareBtn" class="chip">🔍 1 m: on</button>
+      </div>
       </div>
     </div>
 

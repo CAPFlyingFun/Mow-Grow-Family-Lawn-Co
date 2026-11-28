@@ -1,17 +1,34 @@
 /* The viewer's page: the 3D view fills the screen, the controls float over it.
    The bottom corners are for thumbs: the move stick (left) and up/down (right). */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #8fc6ee; touch-action: none;
-  font-family: system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none; }
+  font-family: system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+/* No double-tap zoom anywhere (buttons included: 'manipulation' keeps a tap a tap, with no zoom). main.ts also blocks
+   Safari's pinch zoom, which ignores the page's "no zooming" setting. */
+* { touch-action: none; }
+button { touch-action: manipulation; }
 #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
-.readout { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top));
-  color: #fff; background: rgba(20, 28, 36, .78); border-radius: 10px; padding: 6px 9px;
-  font: 600 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre; pointer-events: none; max-width: 60vw; }
+.hud-top { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
+  right: calc(8px + env(safe-area-inset-right)); display: flex; gap: 8px; align-items: flex-start;
+  justify-content: space-between; pointer-events: none; }
+.hud-top > * { pointer-events: auto; }
+.readout { color: #fff; background: rgba(20, 28, 36, .78); border-radius: 10px; padding: 6px 9px;
+  font: 600 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; pointer-events: none;
+  flex: 0 1 auto; min-width: 0; max-width: 46%; }
 .readout b { font-size: 16px; }
-
-.top-right { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top));
-  display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+.buttons { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; flex: 0 1 auto; }
 .row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* TALL (a phone upright): the readout across the top, the buttons in rows under it, nothing on top of anything */
+@media (orientation: portrait) {
+  .hud-top { flex-direction: column; align-items: stretch; gap: 6px; }
+  .readout { max-width: none; font-size: 10px; }
+  .readout b { font-size: 14px; }
+  .buttons { align-items: stretch; }
+  .row { justify-content: flex-start; }
+  .chip { padding: 6px 8px; font-size: 11.5px; min-height: 30px; }
+}
 .chip { font: 600 12px system-ui, sans-serif; color: #fff; background: rgba(20, 28, 36, .78); border: 0;
   border-radius: 9px; padding: 7px 9px; min-height: 32px; }
 .chip.on { background: #2f7fd0; }

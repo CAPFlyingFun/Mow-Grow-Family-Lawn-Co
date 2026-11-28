@@ -32,13 +32,33 @@ const SKY = new THREE.Color('#9fd0f0');
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 4000, 48000); // (the far island fades into the sky's haze)
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 60000);
+// THE SCREEN'S SIZE: a phone turning round says so late, or twice, or not at all (iPhone Safari), so the size the
+// picture is drawn at is checked against the screen's real size every frame, and fixed the moment they differ
+// (else the view comes out stretched after turning the phone).
+let drawnW = 0, drawnH = 0;
 const resize = () => {
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / Math.max(1, innerHeight);
+  const w = app.clientWidth || innerWidth, h = app.clientHeight || innerHeight;
+  if (w === drawnW && h === drawnH) return;
+  drawnW = w; drawnH = h;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
 };
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
 resize();
+
+// NO ZOOMING THE PAGE: Safari zooms on a double tap or a pinch even when told not to; once zoomed it can't be undone
+// from inside the game. (Look round by dragging; the speed buttons and the mouse wheel do the rest.)
+for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'])
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', (e) => {
+  const now = performance.now();
+  if (now - lastTouchEnd < 320 && !(e.target instanceof HTMLButtonElement)) e.preventDefault(); // (a quick second tap)
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
 // ---- daylight: the sky's light all round, and a late-morning sun from the east ----
 scene.add(new THREE.HemisphereLight('#dcefff', '#5d6b3c', 1.25));
@@ -158,6 +178,7 @@ async function start() {
     last = now;
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     elapsed += dt;
+    resize(); // (cheap: does nothing unless the screen's size changed)
     fly.update(dt, ground);
     ocean.update(dt, camera);
     couple.update(dt, elapsed);
