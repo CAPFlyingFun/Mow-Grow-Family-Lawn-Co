@@ -1,0 +1,86 @@
+/* ============================================================================
+   economy.css -- the look of the business's pieces of screen (src/game/ui/economyUi.ts), in GDM's look.
+
+   Copied from GDM's own styles (vendor/gdm/src/ui/hud.css, GDM commit c07b6b0), each under our own names so
+   nothing of GDM's is changed: the round button is `.gd-button`'s look, the panels are `.gd-settings`'s look (its
+   dark glass, teal line, gold heading). The colours are GDM's own variables (--navy, --line, --teal, --gold, --text),
+   which `.gd-hud` sets for everything inside it.
+
+   Where they start (Settings -> Edit controls moves and sizes each of them; its saved place then wins):
+     📋 button     top middle, left of the money        the clock   top middle, right of the money
+     job list      under the 📋 button                  job card    top middle, under the yard banner
+   ============================================================================ */
+
+/* ---- the round 📋 button (GDM's .gd-button look) ---- */
+.gd-hud .mg-btn {
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--line); border-radius: 50%;
+  background: var(--navy); color: var(--text);
+  font: inherit; font-weight: 700; letter-spacing: 0.04em;
+  touch-action: none;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.gd-hud .mg-btn.is-on { background: rgba(94, 232, 200, 0.35); border-color: var(--teal); }
+.gd-hud .mg-jobs-btn {
+  position: absolute; top: calc(var(--safe-top) + 8px); left: calc(50% - 128px);
+  width: 44px; height: 44px; padding: 0; font-size: 20px;
+}
+/* (a dot on the button when a lawn is due and the list is shut) */
+.gd-hud .mg-jobs-btn .mg-dot {
+  position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box;
+  border-radius: 8px; background: var(--gold); color: #10182a; font-size: 10px; line-height: 16px; text-align: center;
+}
+
+/* ---- the clock: a chip like the money's ---- */
+.gd-hud .mg-clock {
+  position: absolute; top: calc(var(--safe-top) + 14px); left: calc(50% + 84px);
+  padding: 5px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--navy);
+  font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--text);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+
+/* ---- the panels (GDM's .gd-settings look) ---- */
+.gd-hud .mg-panel {
+  position: absolute;
+  padding: 12px 14px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(4, 6, 13, 0.9); color: var(--text);
+}
+.gd-hud .mg-panel h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.12em; color: var(--gold); }
+.gd-hud .mg-panel h2.mg-part { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(94, 232, 200, 0.25); }
+.gd-hud .mg-panel .mg-note { display: block; margin: 2px 0 4px; font-size: 10px; line-height: 1.3; opacity: 0.6; }
+
+/* the job list: under the 📋 button, scrolling past the screen's height as GDM's Settings does */
+.gd-hud .mg-jobs {
+  top: calc(var(--safe-top) + 60px); left: calc(50% - 150px); width: 300px;
+  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 76px);
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+}
+.gd-hud .mg-jobs .mg-close {
+  position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; font-size: 14px; padding: 0;
+}
+.gd-hud .mg-job {
+  display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; align-items: baseline;
+  padding: 6px 0; border-top: 1px solid rgba(94, 232, 200, 0.15); font-size: 13px;
+}
+.gd-hud .mg-job:first-of-type { border-top: 0; }
+.gd-hud .mg-job b { font-weight: 700; }
+.gd-hud .mg-job .mg-price { color: var(--gold); font-weight: 700; }
+.gd-hud .mg-job .mg-state { grid-column: 1 / -1; font-size: 11px; opacity: 0.75; }
+.gd-hud .mg-job.is-due .mg-state, .gd-hud .mg-job.is-inProgress .mg-state { color: var(--teal); opacity: 1; }
+.gd-hud .mg-ledger { margin: 0; padding: 0; list-style: none; font-size: 11px; }
+.gd-hud .mg-ledger li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; opacity: 0.85; }
+.gd-hud .mg-ledger .is-in { color: var(--teal); }
+.gd-hud .mg-ledger .is-out { color: #ff9a9a; }
+
+/* the job-done card: top middle, under the yard banner; a tap closes it */
+.gd-hud .mg-jobcard {
+  top: calc(var(--safe-top) + 92px); left: 50%; transform: translateX(-50%);
+  min-width: 240px; max-width: 340px; text-align: center;
+}
+.gd-hud .mg-jobcard .mg-title { font-size: 15px; font-weight: 700; }
+.gd-hud .mg-jobcard .mg-title .mg-money-in { color: var(--gold); }
+.gd-hud .mg-jobcard .mg-lines { margin-top: 4px; font-size: 11px; line-height: 1.4; opacity: 0.75; }
+
+/* (shown only when needed in play; always while Settings -> Edit controls places them: GDM's hud.css does the same) */
+.gd-hud.is-editing .mg-jobs[hidden], .gd-hud.is-editing .mg-jobcard[hidden] { display: block !important; }

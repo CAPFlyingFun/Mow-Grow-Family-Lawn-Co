@@ -1,0 +1,379 @@
+// ============================================================================
+// jobs.ts: CUSTOMERS AND THEIR LAWNS: who you mow for, when each lawn is due, and what happens when it is done.
+//
+// Every lot on the street (D's `LotProvider`, contracts.ts `Lot`) has one customer record. A record goes:
+//
+//   prospect ──knock (yes)──▶ due ──first cut──▶ in progress ──95 % mown──▶ done (graded, paid) ──a week──▶ due ...
+//       ▲   └─knock (no): "try again tomorrow"                                          │
+//       └────────────── a poor job: they may stop booking you (TUNING.dropChance) ◀─────┘
+//
+// THE TUTORIAL (Joshua, 2026-11-28: "the couple's own lawn is the tutorial", unpaid, before the neighbours): the lot of
+// kind 'home' is a customer from the start and due at once. Until it has been mown once, no neighbour can be knocked.
+// After that it is still due weekly (their own lawn), graded, never paid, and left out of their reputation.
+//
+// DOOR-KNOCKING (GAME_DESIGN.md 5): walk up to a neighbour's `entry` (the end of its driveway) and `promptAt` says
+// KNOCK; `act` knocks. They say yes by `knockChance` (60 % to start, better with a good reputation), else "try again
+// tomorrow" (one knock a game day each).
+//
+// WATCHING THE MOWING: the lawns themselves are E's (`LawnPatch`, one per lawn of a lot: front, back...). Handed in
+// with `attachLawns`, they are looked at a few times a second (not every frame: the jobs do not need it), their share
+// mown weighed by their areas. A job STARTS the first time a due lawn gets cut, its TIMER runs while the mowing goes on
+// (stopping after TUNING.idleGraceSeconds with nothing new cut: a break is not counted against you), and it ENDS once
+// it is 95 % mown and the mowing stops for a moment (TUNING.finishGraceSeconds: time to tidy the last bits, which the
+// coverage score rewards) or it is all but perfect. Then it is graded (quality.ts) and paid.
+//
+// LAWNS GROW BY GAME TIME: `update` grows every attached lawn by the game hours that passed (E's `grow`), and a lawn
+// mown in an earlier game comes back as grown as it would be (`mownAgo`).
+//
+// Saved under 'jobs': each customer's record, whether the tutorial is done, the latest stars. A job half done when
+// the game closes starts again as due (the grass's own cut state is E's).
+// ============================================================================
+
+import type { Clock, LawnPatch, Lot, SaveStore, Wallet } from '../contracts';
+import { TUNING, priceFor } from './tuning';
+import { gradeJob, knockChance, reputation, starText, tipFor, type Grade } from './quality';
+
+export type JobState = 'prospect' | 'due' | 'inProgress' | 'done';
+
+/** What the job list shows of one customer. */
+export interface CustomerView {
+  readonly lotId: string;
+  readonly owner: string;
+  readonly isHome: boolean;
+  readonly price: number;
+  readonly state: JobState;
+  /** Game hours when it is (or was) due. */
+  readonly dueAt: number;
+  /** Stars last time (null: never mown). */
+  readonly lastStars: number | null;
+  readonly jobs: number;
+  /** Share mown now (in progress) or when last looked at. */
+  readonly progress: number;
+  /** Lawns handed in for it (no lawns: it cannot be mown yet). */
+  readonly mowable: boolean;
+}
+
+/** A finished job (for the job-done card). */
+export interface JobResult {
+  readonly lotId: string;
+  readonly owner: string;
+  readonly isHome: boolean;
+  readonly grade: Grade;
+  readonly price: number;
+  readonly tip: number;
+  readonly seconds: number;
+  readonly damage: number;
+  /** They will not book again (a poor job). */
+  readonly dropped: boolean;
+}
+
+/** A prompt the game can show at a spot (GDM's prompt button). */
+export interface EconomyPrompt { readonly kind: 'knock'; readonly lotId: string; readonly label: string }
+
+export type KnockResult = 'won' | 'refused' | 'tomorrow' | 'notYet' | 'already';
+
+interface CustomerSave {
+  won: boolean;
+  dueAt: number;
+  lastDoneAt: number | null;
+  lastStars: number | null;
+  jobs: number;
+  /** The game day of the last "no" (null: none). */
+  knockFailDay: number | null;
+}
+interface JobsSave { customers: Record<string, CustomerSave>; tutorialDone: boolean; recent: number[] }
+
+/** While a job is being done (not saved). */
+interface Run { seconds: number; idle: number; lastCov: number; damage: number }
+
+interface Customer {
+  readonly lot: Lot;
+  readonly price: number;
+  rec: CustomerSave;
+  patches: LawnPatch[];
+  areas: number;
+  run: Run | null;
+  /** Coverage when it was last looked at, and when it fell due (a start needs more cut than that). */
+  cov: number;
+  baseline: number | null;
+  /** Damage before the job's first cut (it still counts). */
+  pendingDamage: number;
+  /** Its state when last looked at (to tell when it changes: "due again"). */
+  last: JobState | null;
+}
+
+export interface JobsOptions {
+  readonly save: SaveStore;
+  readonly lots: readonly Lot[];
+  readonly clock: Clock;
+  readonly wallet: Wallet;
+  readonly notice: (text: string) => void;
+  /** The cut width of the mower being used now (metres): for the expected time. Default: the reel mower's 0.45. */
+  readonly cutWidth?: () => number;
+  /** 0..1 at random (a test hands in its own). */
+  readonly random?: () => number;
+  /** Grow the attached lawns by game time (default true; false if something else grows them). */
+  readonly growLawns?: boolean;
+}
+
+/** How often (real seconds) the lawns are looked at. */
+const POLL_SECONDS = 0.2;
+/** The same damage on the same lot within this many real seconds is one event (a mower sitting on a bed). */
+const DAMAGE_SECONDS = 3;
+const RECENT_KEPT = 20;
+
+export class Jobs {
+  private readonly customers = new Map<string, Customer>();
+  private tutorialDone = false;
+  private recent: number[] = [];
+  private readonly listeners: (() => void)[] = [];
+  private readonly finishedListeners: ((r: JobResult) => void)[] = [];
+  private pollIn = 0;
+  private realTime = 0;
+  private readonly damageAt = new Map<string, number>();
+  private readonly random: () => number;
+  private readonly cutWidth: () => number;
+  private readonly home: Customer | null;
+
+  constructor(private readonly o: JobsOptions) {
+    this.random = o.random ?? Math.random;
+    this.cutWidth = o.cutWidth ?? (() => 0.45);
+    for (const lot of o.lots) {
+      this.customers.set(lot.id, {
+        lot, price: priceFor(lot.lawnArea), rec: fresh(lot, o.clock.hours), patches: [], areas: 0,
+        run: null, cov: 0, baseline: null, pendingDamage: 0, last: null,
+      });
+    }
+    this.home = [...this.customers.values()].find((c) => c.lot.kind === 'home') ?? null;
+    // (records of lots not on the street this time are kept in the save untouched)
+    let kept: Record<string, CustomerSave> = {};
+    o.save.register<JobsSave>('jobs', () => {
+      const customers: Record<string, CustomerSave> = { ...kept };
+      for (const [id, c] of this.customers) customers[id] = c.rec;
+      return { customers, tutorialDone: this.tutorialDone, recent: this.recent };
+    }, (d) => {
+      kept = d && typeof d.customers === 'object' && d.customers ? { ...d.customers } : {};
+      this.tutorialDone = !!d?.tutorialDone || !this.home; // (no home lot: no tutorial to do)
+      this.recent = Array.isArray(d?.recent) ? d.recent.filter((s) => Number.isFinite(s)).slice(-RECENT_KEPT) : [];
+      for (const [id, c] of this.customers) {
+        const s = kept[id];
+        c.rec = s ? { ...fresh(c.lot, o.clock.hours), ...s } : fresh(c.lot, o.clock.hours);
+        if (c.lot.kind === 'home') c.rec.won = true;
+        c.run = null; c.baseline = null; c.last = null;
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------- reading it
+
+  /** The couple's own lawn has been mown once: the neighbours can be knocked. */
+  get tutorial(): { done: boolean; lotId: string | null } { return { done: this.tutorialDone, lotId: this.home?.lot.id ?? null }; }
+
+  /** Average of the latest stars (null: no paid job yet). */
+  get reputation(): number | null { return reputation(this.recent); }
+
+  private stateOf(c: Customer): JobState {
+    if (!c.rec.won) return 'prospect';
+    if (c.run) return 'inProgress';
+    return this.o.clock.hours >= c.rec.dueAt ? 'due' : 'done';
+  }
+
+  /** Every lot, customers first (in progress, then due soonest, then done), then the prospects. */
+  list(): CustomerView[] {
+    const order: Record<JobState, number> = { inProgress: 0, due: 1, done: 2, prospect: 3 };
+    return [...this.customers.values()].map((c): CustomerView => ({
+      lotId: c.lot.id, owner: c.lot.owner, isHome: c.lot.kind === 'home', price: c.price, state: this.stateOf(c),
+      dueAt: c.rec.dueAt, lastStars: c.rec.lastStars, jobs: c.rec.jobs, progress: c.cov, mowable: c.patches.length > 0,
+    })).sort((a, b) => order[a.state] - order[b.state] || a.dueAt - b.dueAt || (a.isHome ? -1 : b.isHome ? 1 : 0));
+  }
+
+  view(lotId: string): CustomerView | null { return this.list().find((v) => v.lotId === lotId) ?? null; }
+
+  /** Told when anything in the list changes (a state, a knock). */
+  onChange(fn: () => void): void { this.listeners.push(fn); }
+  /** Told when a job is finished (the job-done card). */
+  onFinished(fn: (r: JobResult) => void): void { this.finishedListeners.push(fn); }
+
+  // ---------------------------------------------------------------------------------------------- the lawns
+
+  /**
+   * Hand in a lot's lawns (E's `Grass.makeLawn`, one per `Lot.lawns` outline). A lot mown in an earlier game has them
+   * grown back as far as they would have (`mownAgo`).
+   */
+  attachLawns(lotId: string, patches: readonly LawnPatch[]): void {
+    const c = this.customers.get(lotId);
+    if (!c) { console.warn(`[jobs] no lot '${lotId}'`); return; }
+    c.patches = [...patches];
+    c.areas = patches.reduce((a, p) => a + Math.max(0, p.area), 0);
+    if (c.rec.lastDoneAt !== null) for (const p of patches) p.mownAgo(Math.max(0, this.o.clock.hours - c.rec.lastDoneAt));
+    c.cov = this.coverage(c);
+    c.baseline = null;
+    this.changed();
+  }
+
+  /** Every attached lawn grows `hours` game hours (also after time away: economy.ts). */
+  grow(hours: number): void {
+    if (!(hours > 0)) return;
+    for (const c of this.customers.values()) for (const p of c.patches) p.grow(hours);
+  }
+
+  /** Each frame: `dt` real seconds and the game hours that passed with them. */
+  update(dt: number, gameHours: number): void {
+    this.realTime += dt;
+    if (this.o.growLawns !== false) this.grow(gameHours);
+    this.pollIn -= dt;
+    if (this.pollIn > 0) return;
+    const step = POLL_SECONDS - this.pollIn; // (the time since the last look)
+    this.pollIn = POLL_SECONDS;
+    let changed = false;
+    const nowDue: Customer[] = [];
+    for (const c of this.customers.values()) {
+      if (c.patches.length) this.watch(c, step);
+      const now = this.stateOf(c);
+      if (c.last === 'done' && now === 'due') nowDue.push(c);
+      if (c.last !== now) { changed = true; c.last = now; }
+    }
+    if (nowDue.length === 1) this.o.notice(`🌱 ${lawnOf(nowDue[0].lot)} is due again`);
+    else if (nowDue.length > 1) this.o.notice(`🌱 ${nowDue.length} lawns are due again (📋)`);
+    if (changed) this.changed();
+  }
+
+  private coverage(c: Customer): number {
+    if (!c.patches.length || c.areas <= 0) return 0;
+    let cut = 0;
+    for (const p of c.patches) cut += p.cutShare * Math.max(0, p.area);
+    return cut / c.areas;
+  }
+
+  /** One look at a customer's lawns (see the top: start, timer, end). */
+  private watch(c: Customer, step: number): void {
+    const cov = this.coverage(c);
+    c.cov = cov;
+    const state = this.stateOf(c);
+    if (state === 'due') {
+      if (c.baseline === null) c.baseline = cov;
+      if (cov > c.baseline + 0.002) {
+        c.run = { seconds: step, idle: 0, lastCov: cov, damage: c.pendingDamage };
+        c.pendingDamage = 0;
+      }
+      return;
+    }
+    if (state !== 'inProgress' || !c.run) return;
+    const r = c.run;
+    if (cov > r.lastCov + 1e-4) { r.idle = 0; r.lastCov = cov; } else r.idle += step;
+    if (r.idle < TUNING.idleGraceSeconds) r.seconds += step;
+    if (cov >= TUNING.doneAt && (cov >= TUNING.perfectAt || r.idle >= TUNING.finishGraceSeconds)) this.finish(c, cov);
+  }
+
+  /** THE JOB IS DONE: graded, paid (not the couple's own), due again in a week. */
+  private finish(c: Customer, cov: number): void {
+    const r = c.run!;
+    const stripes = c.areas > 0 ? c.patches.reduce((a, p) => a + p.stripeScore * Math.max(0, p.area), 0) / c.areas : 0;
+    const grade = gradeJob({ area: c.areas || c.lot.lawnArea, coverage: cov, stripes, seconds: r.seconds, cutWidth: this.cutWidth(), damage: r.damage });
+    const isHome = c.lot.kind === 'home';
+    const now = this.o.clock.hours;
+    c.run = null;
+    c.baseline = null;
+    c.rec.lastDoneAt = now;
+    c.rec.dueAt = now + TUNING.repeatHours;
+    c.rec.lastStars = grade.stars;
+    c.rec.jobs++;
+    let tip = 0, dropped = false;
+    if (isHome) {
+      const first = !this.tutorialDone;
+      this.tutorialDone = true;
+      this.o.notice(first
+        ? `🏡 Your own lawn looks great (${starText(grade.stars)})! Now knock on the neighbours' doors 🚪`
+        : `🏡 Your own lawn is done (${starText(grade.stars)})`);
+    } else {
+      tip = tipFor(c.price, grade.stars);
+      this.o.wallet.earn(c.price + tip, `${possessive(c.lot.owner)} lawn ${starText(grade.stars)}${tip ? ` (+$${tip} tip)` : ''}`);
+      this.recent.push(grade.stars);
+      if (this.recent.length > RECENT_KEPT) this.recent.splice(0, this.recent.length - RECENT_KEPT);
+      const drop = TUNING.dropChance[grade.stars] ?? 0;
+      if (drop > 0 && this.random() < drop) {
+        dropped = true;
+        c.rec.won = false;
+        c.rec.knockFailDay = this.o.clock.day;
+      }
+    }
+    this.o.save.dirty();
+    const result: JobResult = { lotId: c.lot.id, owner: c.lot.owner, isHome, grade, price: isHome ? 0 : c.price, tip, seconds: r.seconds, damage: r.damage, dropped };
+    for (const fn of this.finishedListeners) fn(result);
+    if (dropped) this.o.notice(`😕 ${c.lot.owner} ${plural(c.lot.owner) ? "weren't" : "wasn't"} happy and won't book again. Knock another day to win them back.`);
+    this.changed();
+  }
+
+  /** Something was damaged on a lot while mowing ("a flower bed"): counts against the job's care. */
+  recordDamage(lotId: string, what: string): void {
+    const c = this.customers.get(lotId);
+    if (!c || !c.rec.won) return;
+    const key = `${lotId}|${what}`;
+    const at = this.damageAt.get(key);
+    if (at !== undefined && this.realTime - at < DAMAGE_SECONDS) return;
+    this.damageAt.set(key, this.realTime);
+    const state = this.stateOf(c);
+    if (state === 'inProgress' && c.run) c.run.damage++;
+    else if (state === 'due') c.pendingDamage++;
+    else return;
+    this.o.notice(`⚠️ Careful: ${what}! ${c.lot.kind === 'home' ? '' : `${c.lot.owner} will notice.`}`.trim());
+  }
+
+  // ---------------------------------------------------------------------------------------------- knocking
+
+  /** The prompt at this spot, if any: KNOCK at a neighbour's entry (once the tutorial is done). */
+  promptAt(x: number, z: number): EconomyPrompt | null {
+    if (!this.tutorialDone) return null;
+    let best: Customer | null = null, bestD: number = TUNING.knock.reach;
+    for (const c of this.customers.values()) {
+      if (c.rec.won) continue;
+      const d = Math.hypot(c.lot.entry.x - x, c.lot.entry.z - z);
+      if (d <= bestD) { bestD = d; best = c; }
+    }
+    return best ? { kind: 'knock', lotId: best.lot.id, label: 'KNOCK' } : null;
+  }
+
+  /** Do what a prompt says. */
+  act(p: EconomyPrompt): void { if (p.kind === 'knock') this.knock(p.lotId); }
+
+  /** Knock on a neighbour's door. */
+  knock(lotId: string): KnockResult {
+    const c = this.customers.get(lotId);
+    if (!c) return 'notYet';
+    const who = c.lot.owner;
+    if (c.rec.won) return 'already';
+    if (!this.tutorialDone) { this.o.notice('🏡 Mow your own lawn first: then the neighbours will know you can do it'); return 'notYet'; }
+    if (c.rec.knockFailDay === this.o.clock.day) { this.o.notice(`🚪 Nobody's answering at ${possessive(who)}. Try again tomorrow.`); return 'tomorrow'; }
+    if (this.random() < knockChance(this.reputation)) {
+      c.rec.won = true;
+      c.rec.dueAt = this.o.clock.hours; // (due now: their first mow)
+      c.rec.knockFailDay = null;
+      c.baseline = null;
+      this.o.notice(`🤝 ${who} said yes! Weekly mowing, $${c.price} a visit (📋)`);
+      this.o.save.dirty();
+      this.changed();
+      return 'won';
+    }
+    c.rec.knockFailDay = this.o.clock.day;
+    this.o.notice(`🚪 ${who}: "Not today, thanks." Try again tomorrow.`);
+    this.o.save.dirty();
+    this.changed();
+    return 'refused';
+  }
+
+  private changed(): void { for (const fn of this.listeners) fn(); }
+}
+
+/** A new record: the home lot is a customer due at once; a neighbour is a prospect. */
+function fresh(lot: Lot, now: number): CustomerSave {
+  return { won: lot.kind === 'home', dueAt: now, lastDoneAt: null, lastStars: null, jobs: 0, knockFailDay: null };
+}
+
+/** "your own lawn", "the Akanas' lawn". */
+function lawnOf(lot: Lot): string { return lot.kind === 'home' ? 'Your own lawn' : `${possessive(lot.owner)} lawn`; }
+
+/** "The Akanas" are many; "Mrs. Lee" is one. */
+function plural(owner: string): boolean { return /^the\s/i.test(owner); }
+
+/** "The Akanas'", "Mrs. Lee's". */
+export function possessive(name: string): string { return name.endsWith('s') ? `${name}'` : `${name}'s`; }
