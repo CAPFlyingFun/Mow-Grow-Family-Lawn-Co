@@ -1,8 +1,7 @@
 # Mow & Grow: Family Lawn Co. — Development Plan
 
-**Status: DRAFT for Joshua's approval** (2026-11-28, written at v0.8.4). Nothing in "The plan" below is started until
-he approves it. Once approved, this file is the order of work for everyone, people and agents: each work stream keeps
-its own section up to date as it goes.
+**Status: APPROVED by Joshua, 2026-11-28** (written at v0.8.4). This file is the order of work for everyone, people
+and agents: each work stream keeps its own section up to date as it goes. GAME_DESIGN.md holds the design itself.
 
 ---
 
@@ -144,14 +143,10 @@ mowing patterns) · A (phone app, map).
 **Phase 4 — the island:** more towns, branches, bigger vehicles, the rest of the story, polish, cloth that settles and
 freezes, postpartum, performance passes.
 
-## 7. Decisions needed from Joshua before Phase 1
+## 7. Joshua's decisions (2026-11-28)
 
-1. Approve this plan (or change the order or streams).
-2. Which 3–4 streams run first (suggested: A, B, D, E).
-3. The couple's own house: where on the shore (a few spots found by flatness to pick from), and is their own lawn the
-   tutorial (unpaid) before the neighbours?
-4. How long a lawn takes to need mowing again in game time (suggested: weekly; a Fast day is 24 minutes).
-5. Prices: keep today's $0.20 a m² + $5 call-out, or tune once the shop exists?
-
-*GAME_DESIGN.md* (the full design: every number, the story outline, the mower table) is written next, after this plan
-is approved, from the decisions already made and this file.
+1. Plan approved.
+2. Phase 1 starts with streams **A, B, D and E** at once.
+3. **The couple's own lawn is the tutorial** (unpaid), at their home near the water, before mowing for the neighbours.
+4. **Lawns need mowing weekly** (game time; a Fast day is 24 minutes).
+5. **Prices stay** ($0.20 a m² + $5 call-out); upgrades and equipment cost more, to keep it engaging.
