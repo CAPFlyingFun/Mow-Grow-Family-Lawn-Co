@@ -573,8 +573,11 @@ async function start() {
     }
     // 3. THEM (they stand where they were left while the free camera has the stick)
     if (player.rig.camera.aspect !== camera.aspect) player.rig.resize(drawnW, drawnH); // (the follow camera's shape)
+    // (driving a riding mower or the pickup, the MOVE stick is its steering and throttle, not their legs: Phase 2)
+    const driving = !flying && !!game?.crew.driving;
+    game?.crew.setStick(flying ? 0 : controls.moveX, flying ? 0 : controls.moveY);
     player.update(dt, flying ? { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, paceCap: graphics.paceCap }
-      : { moveX: controls.moveX, moveY: controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
+      : { moveX: driving ? 0 : controls.moveX, moveY: driving ? 0 : controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
     hud.setPace(player.paceName, player.paceRing);
     if (player.ready && player.both) companion?.update(dt, player.who); // (their mind: before the game reads the mower)
     if (player.ready) game?.update(dt, player.who, camera); // (the mower follows whoever pushes it, and cuts; the business; the street)
@@ -674,12 +677,13 @@ function makeCompanion(game: Game, player: Player, ground: (x: number, z: number
       get kimberlyWeek() { return player.kimberlyWeek; },
     },
     lawns: () => lawns,
-    // (Phase 1: one mower out between them: theirs if nobody else has hold of it. B's one-mower-per-person: its own)
-    mowerFor: (w) => (game.mower.pushedBy === '' || game.mower.pushedBy === w ? game.mower : null),
+    // (each has their own mower out: Joshua 2026-11-28. Their mind pushes walk-behinds for now; a riding one, or one on
+    //  the trailer, waits for them: driving them by mind comes later)
+    mowerFor: (w) => { const m = game.crew.mowerOf(w); return m && !game.crew.ridingOf(w) && !m.carried ? m : null; },
     ground,
     clock: () => game.economy.clock,
     home, restSpots: [home, ...shade],
-    hands: { hold: (w) => game.grip(w), release: () => game.release() },
+    hands: { hold: (w) => { const m = game.crew.mowerOf(w); if (m) game.crew.grip(w, m); }, release: (w) => game.crew.release(w) },
     say: (w, text) => console.info(`[mind] ${w}: ${text}`),
   });
 }

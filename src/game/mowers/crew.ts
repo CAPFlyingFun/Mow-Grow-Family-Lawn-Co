@@ -82,7 +82,8 @@ export class MowerCrew {
   /** A load waiting for its driver to get off first. */
   private loadAfter: { who: Person; cargo: Cargo } | null = null;
   // (the hands on a push mower's grips: game.ts grip(), moved here)
-  private gripping: Person | '' = '';
+  // (per person: the one not played can keep hold too, their mind pushing on: stream F, v0.9.2)
+  private readonly gripping: Record<Person, boolean> = { kimberly: false, mark: false };
   private readonly gripPose = { left: new THREE.Matrix4(), right: new THREE.Matrix4() };
   private readonly gAt = new THREE.Vector3();
   private readonly gAxis = new THREE.Vector3();
@@ -117,8 +118,10 @@ export class MowerCrew {
 
   update(dt: number, played: Person): void {
     const s = this.o.player.spot();
-    // (swapped away from the one pushing: they let go, the mower stays: Phase 1's rule)
-    if (this.pushing && this.pushing !== played) this.letGo();
+    // (swapped away from the one pushing: they KEEP HOLD now, and their mind pushes on (stream F, src/mind/companion.ts);
+    //  swapped to someone still holding their mower: they push it on, as you play them)
+    if (this.pushing && this.pushing !== played) this.pushing = '';
+    if (!this.pushing && this.out[played]?.model.pushedBy === played && !this.riders[played]) this.pushing = played;
     // ---- a pushed mower: it rolls ahead of them, their hands on its grips, it cuts ----
     const pushed = this.pushing ? this.out[this.pushing]?.model : null;
     if (s && pushed && this.pushing === s.who && !pushed.carried) {
@@ -304,7 +307,7 @@ export class MowerCrew {
     this.o.player.setLoad(who, null);
     const m = this.out[who]?.model;
     if (m) m.pushedBy = '';
-    this.release();
+    this.release(who);
     this.pushing = '';
   }
 
@@ -313,13 +316,12 @@ export class MowerCrew {
    * hands move the mower"), moved here unchanged but for whose mower it is: each hand reaches for its grip and closes
    * round it, as GDM's hands hold a rail (`gripPose`, `reach` the first time, then `moveReach`, `hold` the bar).
    */
-  private grip(who: Person, m: MowerModel): void {
+  grip(who: Person, m: MowerModel): void {
     const hands = this.o.player.bodyOf(who)?.hands;
     if (!hands) return;
     const root = m.root, G = m.grip;
     root.updateMatrixWorld(true);
-    const first = this.gripping !== who;
-    if (first && this.gripping) this.release();
+    const first = !this.gripping[who];
     for (const hand of ['left', 'right'] as Hand[]) {
       if (hands.hasGun(hand)) continue;
       const x = hand === 'left' ? G.x : -G.x;
@@ -334,13 +336,15 @@ export class MowerCrew {
       if (first) { hands.reach(hand, this.gripPose[hand], undefined, true); hands.hold(hand, shape); }
       else { hands.moveReach(hand, this.gripPose[hand]); hands.hold(hand, shape, true); }
     }
-    this.gripping = who;
+    this.gripping[who] = true;
   }
 
-  private release(): void {
-    const hands = this.gripping ? this.o.player.bodyOf(this.gripping)?.hands : null;
+  /** This one's hands let go and come back to their own pose (public: the mind lets go for the one not played). */
+  release(who: Person): void {
+    if (!this.gripping[who]) return;
+    const hands = this.o.player.bodyOf(who)?.hands;
     if (hands) for (const hand of ['left', 'right'] as Hand[]) { hands.hold(hand, null); hands.reach(hand, null); }
-    this.gripping = '';
+    this.gripping[who] = false;
   }
 
   /**
@@ -351,6 +355,7 @@ export class MowerCrew {
     const old = this.out[who];
     if (old) {
       if (this.pushing === who) this.letGo();
+      else if (old.model.pushedBy === who) { old.model.pushedBy = ''; this.o.player.setLoad(who, null); this.release(who); }
       const r = this.riders[who];
       if (r && r.ride === old.riding) { r.abandon(); this.o.player.hold(who, null); delete this.riders[who]; }
       // (one on the trailer comes off it with it)
