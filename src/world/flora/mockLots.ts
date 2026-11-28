@@ -42,8 +42,8 @@ function ringArea(r: Ring): number {
 export function mockLots(near: { x: number; z: number } = HOME, count = 8): Lot[] {
   const streetYaw = 1.45; // (the street runs this way: a little north of east)
   const along = { x: Math.sin(streetYaw), z: Math.cos(streetYaw) };
-  const owners = ['The Akanas', 'Mrs. Lee', 'The Silvas', 'The Kealohas', 'Mr. Nakamura', 'The Pacheco family', 'Aunty Leilani', 'The Fernandez family'];
-  const kinds: LotKind[] = ['cottage', 'family', 'beach', 'family', 'cottage', 'family', 'beach', 'cottage'];
+  const owners = ['The Akanas', 'Mrs. Lee', 'The Silvas', 'The Kealohas', 'Mr. Nakamura', 'Wailua Chapel', 'Aunty Leilani', 'The Fernandez family'];
+  const kinds: LotKind[] = ['cottage', 'family', 'beach', 'family', 'cottage', 'church', 'beach', 'cottage'];
   const lots: Lot[] = [];
   for (let i = 0; i < count; i++) {
     const side = i % 2 === 0 ? 1 : -1, slot = Math.floor(i / 2);

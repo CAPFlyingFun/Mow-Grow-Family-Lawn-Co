@@ -49,6 +49,8 @@ const MAX_TUFTS = 3000;
 const REFILL_M = 1.5;
 /** The flat lawn and the tufts' feet sit this far above the ground (metres), so the ground never shows through. */
 const LIFT = 0.03;
+/** The flat lawn is lifted this much more a metre away from the camera (see `flatMaterial`). GAME TUNING. */
+const FAR_LIFT = 0.002;
 /** One picture's size (pixels a side: one pixel a cell). */
 const PAGE = 256;
 /** Cells redrawn a frame as lawns grow (growth is slow: a whole street is gone over every few dozen frames). */
@@ -187,6 +189,24 @@ function toByte(x: number): number {
   return Math.max(0, Math.min(255, Math.round(s * 255)));
 }
 
+/**
+ * THE FLAT LAWNS' MATERIAL: the page's picture, lit. Past the tufts' circle (NEAR_M) it is lifted a little more the further
+ * it is from the camera (FAR_LIFT a metre, at most 1 m; near, it stays under the tufts' feet): the ground far away is drawn coarser than `ground()` says (terrainView's far chunks), and could
+ * otherwise cover a lawn lying just 3 cm above the true ground. (At 300 m, 0.6 m up is a hair's width on the screen.)
+ */
+function flatMaterial(map: THREE.Texture): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ map });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      {
+        vec3 here = (modelMatrix * vec4(position, 1.0)).xyz;
+        transformed.y += min(1.0, max(0.0, length(cameraPosition - here) - ${NEAR_M.toFixed(1)}) * ${FAR_LIFT.toFixed(4)});
+      }`);
+  };
+  m.customProgramCacheKey = () => 'mg-grass-flat';
+  return m;
+}
+
 // ------------------------------------------------------------------------------------------------------ pages
 /** One picture and the flat sheet painted from it (the lawns packed onto it in rows: "shelves"). */
 class Page {
@@ -215,7 +235,7 @@ class Page {
     t.magFilter = THREE.LinearFilter;
     t.anisotropy = 4; // (a lawn seen low across the street stays sharp, not smeared)
     t.needsUpdate = true;
-    this.material = new THREE.MeshLambertMaterial({ map: t });
+    this.material = flatMaterial(t);
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
     this.mesh.name = 'mg-lawns-flat';
     this.mesh.frustumCulled = false; // (the street's lawns together: nearly always some on screen)
