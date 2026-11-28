@@ -1,0 +1,49 @@
+# Fetches Wailua's and Kapaʻa's real roads from OpenStreetMap and bakes them into the game's small road file
+# (tools/roads/bake_roads.py -> public/roads/wailua.json). GitHub's servers can reach OpenStreetMap; Claude's
+# workspace can't, so this runs here (as the lidar does: fetch-lidar.yml).
+#
+# Run it by hand: Actions tab -> "Fetch roads" -> Run workflow (on the Claude-Work branch).
+# It also runs when tools/roads/request.json changes on Claude-Work (bump its "run" to fetch again).
+# The results are committed back to the branch it ran on. Until it has run, the game uses a stand-in highway
+# (src/world/roads/standIn.ts), so nothing breaks either way.
+#
+# The roads are (c) OpenStreetMap contributors, under the Open Database Licence (ODbL): the game credits them.
+name: Fetch roads
+
+on:
+  push:
+    branches: [Claude-Work]
+    paths: ['tools/roads/request.json']
+  workflow_dispatch:
+
+concurrency:
+  group: fetch-roads
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # (the baker uses only Python's own library: nothing to install)
+      - name: Check the baker on the hand-made sample first
+        run: python tools/roads/bake_roads.py --input tools/roads/sample.osm.json --out /tmp/sample.json --report /tmp/sample.md
+      - name: Fetch from OpenStreetMap and bake
+        run: python tools/roads/bake_roads.py
+      - name: Commit the results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/roads tools/roads/report.md data/roads || true
+          if git diff --cached --quiet; then
+            echo "Nothing new to commit."
+          else
+            git commit -m "Roads: Wailua's real roads from OpenStreetMap"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

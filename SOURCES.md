@@ -27,3 +27,6 @@
 | The shed's shop (`src/game/mowers/shop.css`) | GDM's Settings panel look (`hud.css`, 94eec0d) | written new in its look |
 | The yards' plants (`src/world/flora/`) | adapted from GDM `Game/src/world` tree models and tree placing (94eec0d) | new Kauaʻi kinds drawn in code; instanced; kinds share draws |
 | Seeded random numbers (mulberry32, in lots and flora) | public-domain mulberry32 | as-is |
+| Wailua's real roads (`public/roads/wailua.json`, once the "Fetch roads" Action has run) | OpenStreetMap, (c) OpenStreetMap contributors, ODbL 1.0, fetched through the Overpass API | baked by `tools/roads/bake_roads.py`; must be credited in the game; until then `src/world/roads/standIn.ts` lays a stand-in Kūhiō Hwy (not real) |
+| The roads' lon/lat -> world mapping (`src/world/roads/format.ts`, `tools/roads/bake_roads.py`) | the same GDM island numbers as the terrain (`tools/lidar/fetch_lidar.py`) | numbers only |
+| The roads' look (asphalt, verge and centre-line colours, lift + polygon offset to sit on the ground) | stream D's `src/world/lots/streetMesh.ts` (this repo) | the same colours so the two streets match; written new, nothing imported from D's folder |

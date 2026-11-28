@@ -1,0 +1,18 @@
+{
+  "_what": "Which roads to fetch from OpenStreetMap for Mow & Grow (tools/roads/bake_roads.py). Edit this file and push it to the Claude-Work branch to run the roads workflow again (or run it by hand from the Actions tab: 'Fetch roads').",
+  "area": "wailua",
+  "_bbox": "Degrees. Covers the 1 m lidar square round Wailua (lat 22.039 to 22.071, lon -159.345 to -159.311: tools/lidar/request.json's box) and reaches north into Kapaʻa town and south past the Wailua River bridge. Roads outside the lidar follow the island's ~14 m ground.",
+  "bbox": { "south": 22.03, "west": -159.36, "north": 22.10, "east": -159.31 },
+  "_kinds": "OpenStreetMap 'highway' values kept, and what the game calls them. Driveways, parking aisles and footpaths ('service', 'footway') are left out on purpose: the game's own lots have their driveways.",
+  "kinds": {
+    "trunk": "primary", "primary": "primary", "secondary": "secondary", "tertiary": "tertiary",
+    "trunk_link": "link", "primary_link": "link", "secondary_link": "link", "tertiary_link": "link",
+    "residential": "residential", "living_street": "residential", "unclassified": "unclassified"
+  },
+  "_simplify_m": "Points closer than this to the straight line between their neighbours are dropped (metres): keeps the file small, the roads' shapes unchanged to the eye.",
+  "simplify_m": 0.3,
+  "_margin_m": "Roads are kept this far outside the box (metres), then cut (a road leaving the box ends there).",
+  "margin_m": 400,
+  "_run": "Bump 'run' to fetch again with nothing else changed.",
+  "run": 1
+}
