@@ -28,6 +28,7 @@ import type { Player } from '../player/player';
 import { addControls } from '../../vendor/gdm/src/ui/layoutEditor';
 import { createNeighbourhood, type Neighbourhood } from '../world/lots';
 import { StreetWalls } from './streetWalls';
+import { createRoads, type Roads, type BakedRoads } from '../world/roads';
 import { plantStreet, type Street } from './grass/demo';
 import { createEconomy, type Economy } from './economy/economy';
 import type { EconomyPrompt } from './economy/jobs';
@@ -43,6 +44,8 @@ type Who = 'kimberly' | 'mark';
 
 export class Game {
   readonly hood: Neighbourhood;
+  /** C: Wailua's roads (real ones once baked; a stand-in highway till then), D's street joined in. */
+  readonly roads: Roads;
   readonly street: Street;
   readonly economy: Economy;
   readonly shop: MowerShop;
@@ -76,6 +79,7 @@ export class Game {
     /** GDM's prompt button (its HUD `setPrompt`): shown with a word, or hidden (null). */
     private readonly setPrompt: (label: string | null) => void,
     uiHost: HTMLElement,
+    bakedRoads: BakedRoads | null = null,
   ) {
     const layer = uiHost.querySelector<HTMLElement>('.gd-hud') ?? uiHost;
     // ---- D: the street ----
@@ -84,6 +88,16 @@ export class Game {
     if (this.hood.problems.length) console.warn('[lots]', this.hood.problems);
     // (its houses, fences, hedges, trunks and mailboxes stop the couple: v0.9.2, they walked through walls before)
     player.walls = new StreetWalls(this.hood.lots);
+    // ---- C: the roads, D's street joined onto them ----
+    this.roads = createRoads(ground, {
+      baked: bakedRoads,
+      streets: [{ name: 'Pua Lane', centre: this.hood.centreLine }], // (a placeholder name: Joshua may pick another)
+      lots: this.hood.lots,
+      start: this.hood.home.spawn,
+    });
+    world.add(this.roads.group);
+    if (this.roads.problems.length) console.warn('[roads]', this.roads.problems);
+    if (this.roads.notes.length) console.info('[roads]', this.roads.notes);
     // ---- E: every lawn's grass, and the yards planted ----
     this.street = plantStreet(this.hood.lots, ground);
     world.add(this.street.group);
@@ -97,6 +111,7 @@ export class Game {
         return p ? [{ ...p, playing: player.who === who }] : [];
       }),
     });
+    this.economy.setRoads(this.roads);
     for (const lot of this.hood.lots) this.economy.attachLawns(lot.id, this.street.lawns.get(lot.id) ?? []);
     addControls([...ECONOMY_CONTROLS]);
     // ---- B: the shed at home, its shop, and the mower out ----
@@ -240,6 +255,7 @@ export class Game {
     this.economy.update(dt);
     // the street and its greenery drawn for where the camera is (near in detail, far simple; A grows the grass, so 0)
     this.hood.update(camera);
+    this.roads.update(camera);
     this.street.update(dt, camera, 0);
     // the yard banner: whose yard this is, how far it is mown, and whether it is booked
     const lotId = s ? this.lotAt(s.x, s.z) : null;

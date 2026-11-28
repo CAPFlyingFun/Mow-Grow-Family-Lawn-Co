@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { loadIsland } from './terrain/heights';
+import { loadBakedRoads } from './world/roads';
 import { TerrainView, DEEP } from './terrain/terrainView';
 import { FlyCamera } from './camera/flyCamera';
 import { Controls } from '../vendor/gdm/src/input/controls';
@@ -239,6 +240,9 @@ async function start() {
     }).observe({ type: 'resource', buffered: false });
   } catch { /* (an old browser: the bar moves load by load) */ }
   const { heights, info, sea } = await loadIsland(base, dl);
+  // Wailua's real roads (stream C), baked from OpenStreetMap by the "Fetch roads" Action: null until it has run,
+  // and then a stand-in highway is used
+  const bakedRoads = await loadBakedRoads(base);
   whatEl.textContent = 'Building the ground…';
   const terrain = new TerrainView(heights);
   (window as unknown as { mg: unknown }).mg = { terrain, fly, heights }; // (for testing in the browser's console)
@@ -429,7 +433,7 @@ async function start() {
   vitalsPanel.setUnits(graphics.units);
   hud.topSlot().appendChild(vitalsPanel.element);
   // THE GAME ITSELF (game/game.ts): the neighbours' lawns near the home lot, the reel mower, pay and money
-  game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), (label) => hud.setPrompt(label), document.getElementById('ui')!);
+  game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), (label) => hud.setPrompt(label), document.getElementById('ui')!, bakedRoads);
   Object.assign((window as unknown as { mg: object }).mg, { game, player, economy: game.economy }); // (for testing in the browser's console)
 
   // ---- ⚙ SETTINGS: GDM'S OWN PANEL, FITTED TO THIS GAME (ui/settingsFit.ts), with our own rows in it ----
@@ -439,7 +443,7 @@ async function start() {
     clearSaved: () => void clearSavedFiles(),
   });
   // WORLD (after GDM's rows): the 1 m lidar ground round Wailua on or off (to compare with the island's old ~13.7 m)
-  fitted.world.choice('Wailua ground', [['1 m lidar', true], ['Off (old ground)', false]] as const, heights.detailOn, (on) => terrain.setDetail(on));
+  fitted.world.choice('Wailua ground', [['1 m lidar', true], ['Off (old ground)', false]] as const, heights.detailOn, (on) => { terrain.setDetail(on); game?.roads.refresh(); });
   fitted.world.note('The 1 m lidar ground round Wailua (a 3.5 km square: the home lot, the beach, the river mouth), or the island\'s old ground (about 14 m) there, to compare. Changes at once.');
   // THE BUSINESS'S CLOCK (game/core/clock.ts; GAME_DESIGN.md 6): how fast the working day runs
   const g = game;
