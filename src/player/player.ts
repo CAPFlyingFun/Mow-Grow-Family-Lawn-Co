@@ -40,7 +40,7 @@ declare const __MG_VERSION__: string;
 
 export type Who = 'kimberly' | 'mark';
 
-/** Nothing to bump into yet (no houses, fences or trees): a step ends where it was asked to. */
+/** Nothing to bump into: a step ends where it was asked to (until the game hands in the street's walls). */
 const OPEN_GROUND: Walls = {
   move(x: number, z: number, stepX: number, stepZ: number, out: GroundPoint): GroundPoint {
     out.x = x + stepX; out.z = z + stepZ;
@@ -108,6 +108,11 @@ interface Kit {
 }
 
 export class Player {
+  /**
+   * What they cannot walk through (GDM's `Walls`): open ground until the game hands in the street's (game.ts: the
+   * houses, fences, hedges, trees and mailboxes D lists in each lot's `obstacles`).
+   */
+  walls: Walls = OPEN_GROUND;
   readonly rig = new CameraRig();
   private kits: Partial<Record<Who, Kit>> = {};
   /** Who is played now. */
@@ -154,7 +159,8 @@ export class Player {
 
   /** Hand a character over to be played (once their body is made), standing at (x, z) facing `yaw`. */
   add(who: Who, body: FastHeroine, x: number, z: number, yaw: number): void {
-    const motion = new PlayerMotion(OPEN_GROUND);
+    // (their walls go through `this.walls`, so the game can hand in the street's houses, fences and trees later)
+    const motion = new PlayerMotion({ move: (x0, z0, sx, sz, out) => this.walls.move(x0, z0, sx, sz, out) });
     motion.x = x; motion.z = z;
     const turn = new BodyTurn();
     turn.reset(yaw);

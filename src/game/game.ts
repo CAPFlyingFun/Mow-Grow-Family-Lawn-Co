@@ -27,6 +27,7 @@ import type { Hand } from '../../vendor/gdm/src/core/contracts';
 import type { Player } from '../player/player';
 import { addControls } from '../../vendor/gdm/src/ui/layoutEditor';
 import { createNeighbourhood, type Neighbourhood } from '../world/lots';
+import { StreetWalls } from './streetWalls';
 import { plantStreet, type Street } from './grass/demo';
 import { createEconomy, type Economy } from './economy/economy';
 import type { EconomyPrompt } from './economy/jobs';
@@ -81,6 +82,8 @@ export class Game {
     this.hood = createNeighbourhood(ground, STREET_SEED, home);
     world.add(this.hood.group);
     if (this.hood.problems.length) console.warn('[lots]', this.hood.problems);
+    // (its houses, fences, hedges, trunks and mailboxes stop the couple: v0.9.2, they walked through walls before)
+    player.walls = new StreetWalls(this.hood.lots);
     // ---- E: every lawn's grass, and the yards planted ----
     this.street = plantStreet(this.hood.lots, ground);
     world.add(this.street.group);
