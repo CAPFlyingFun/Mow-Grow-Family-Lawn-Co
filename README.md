@@ -23,7 +23,12 @@ or minds here yet). Choices are kept on the phone (`mg.settings`).
 `src/ui/settingsFit.ts`, and make it do its job in `main.ts` `onGraphicsChange` (GDM's own `main.ts` shows how each is
 wired). The panel's rows themselves are GDM's (`vendor/gdm/src/ui/hud.ts`): never edit them here.
 
-Next: roads, houses and waterways.
+**Gameplay (v0.8.0, `src/game/`):** three neighbours' lawns near the home lot (laid on the flattest ground found
+nearby, each with a sign and a price), the old reel push mower parked by the home lot (walk to its handle, PUSH or E; it
+cuts a stripe; LET GO), pay when a lawn is 95 % mown (💵 top middle, kept on the phone), lawns grow back in 15 minutes.
+Pushing caps the pace at a jog and tires them faster; Kimberly stops pushing mowers at 20 weeks.
+
+Next: the shop (better mowers), the house, roads and waterways.
 
 ## Terrain
 - `tools/lidar/`: fetches NOAA's 1 m lidar of Kaua'i and makes heightmap tiles from it

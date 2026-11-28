@@ -139,3 +139,20 @@ html:not(.gd-playing) .rotate-phone { display: none; }
 .rotate-settings-slot .gd-settings { position: static; max-height: none; min-width: 0; margin-top: 12px; text-align: left; font-size: 14px; }
 /* Someone who has asked their device for less movement gets a still phone. */
 @media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; transform: rotate(-90deg); } }
+
+/* THE GAME'S OWN PIECES OF SCREEN (game/game.ts), in GDM's look: money and the yard you stand in (top middle), and
+   PUSH / LET GO where GDM's FIRE would be (left of the view switch, where the right thumb rests) */
+.mg-play .mg-money, .mg-play .mg-yard {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  padding: 6px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--navy);
+  font-weight: 700; white-space: nowrap; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.mg-play .mg-money { top: calc(var(--safe-top) + 12px); font-size: 17px; color: var(--gold); }
+.mg-play .mg-yard { top: calc(var(--safe-top) + 52px); font-size: 13px; }
+.mg-play .mg-yard[hidden], .mg-play .mg-act[hidden] { display: none; }
+.mg-play .mg-act {
+  position: absolute; pointer-events: auto;
+  right: calc(var(--safe-right) + var(--edge) + 72px); bottom: calc(var(--safe-bottom) + var(--edge) + 18px);
+  width: 84px; height: 84px; flex-direction: column; font-size: 16px; line-height: 1.05; border-color: var(--gold);
+}
+.mg-play .mg-act small { font-size: 9px; font-weight: 600; opacity: 0.8; }

@@ -94,6 +94,8 @@ interface Kit {
   /** Seconds since they were last in the water. */
   wetFor: number;
   breath: BreathSound | null;
+  /** WHAT THEY ARE PUSHING (a mower: game/mower.ts), or null: it caps their pace and makes the work harder. */
+  load: { topPace: number; effort: number } | null;
   /** What they are eating or drinking now (Settings -> FOOD & DRINK, GDM main.ts `eating`): millilitres still to go
    *  in, over the seconds left. */
   eating: { food: number; water: number; seconds: number };
@@ -142,7 +144,7 @@ export class Player {
     this.train(vitals);
     this.kits[who] = {
       body, pace: new Pace(), motion, turn, turnInput: { view: 'third', look: null, move: null, hold: null, grip: false },
-      vitals, limits: NO_LIMITS, windedWeight: 0, wetFor: Infinity, breath: null, eating: { food: 0, water: 0, seconds: 0 },
+      vitals, limits: NO_LIMITS, windedWeight: 0, wetFor: Infinity, breath: null, load: null, eating: { food: 0, water: 0, seconds: 0 },
       squatLeft: 0, squatBowels: false,
     };
     if (who === this.who) this.rig.faceAtOnce(yaw);
@@ -204,6 +206,21 @@ export class Player {
   sleep(gameHours: number): void {
     for (const k of Object.values(this.kits)) k?.vitals.passTime(gameHours, true);
   }
+
+  /** WHERE THE ONE PLAYED IS (the game's jobs read it): their spot, the way their body faces, their speed. */
+  spot(): { who: Who; x: number; z: number; yaw: number; speed: number } | null {
+    const k = this.kits[this.who];
+    return k ? { who: this.who, x: k.motion.x, z: k.motion.z, yaw: k.turn.base, speed: k.motion.speed } : null;
+  }
+
+  /** Give one of them something to push (a mower's top pace and effort), or take it away (null). */
+  setLoad(who: Who, load: { topPace: number; effort: number } | null): void {
+    const k = this.kits[who];
+    if (k) k.load = load;
+  }
+
+  /** Kimberly's week now (0 not pregnant), for what she may still do (game/mower.ts `pregnantUntilWeek`). */
+  get kimberlyWeek(): number { return this.kits.kimberly?.vitals.weeksPregnant ?? 0; }
 
   /** Has this one been handed over yet? */
   has(who: Who): boolean { return !!this.kits[who]; }
@@ -279,7 +296,8 @@ export class Player {
         k.vitals.setWeeks(pregnant ? this.plan.weekFor(kimberlyBelly) : 0); // (does nothing if unchanged)
       }
       // 1. THEIR PACE (from what their body allowed last frame: GDM's order), up to the TOP PACE, then where it takes them
-      k.pace.ceiling = f.paceCap;
+      // (pushing a mower: no faster than it can be pushed: GDM's TOP PACE, lowered)
+      k.pace.ceiling = k.load ? Math.min(f.paceCap, k.load.topPace) : f.paceCap;
       if (played && turnedBack) k.pace.turnedBack();
       // (squatting at the bathroom: held still until they are done, then emptied)
       const squatting = k.squatLeft > 0;
@@ -308,7 +326,8 @@ export class Player {
       const waterDepth = Math.max(0, SEA_Y - y);
       k.wetFor = waterDepth > 0.02 ? 0 : k.wetFor + dt;
       const wet = k.wetFor <= WET_HOLD ? 1 : Math.max(0, 1 - (k.wetFor - WET_HOLD) / WET_DRY);
-      k.vitals.step(dt, { speed: k.motion.speed, firing: false, ground: { x: k.motion.x, z: k.motion.z, y }, waterDepth, wet });
+      // (their work: pushing a mower takes more out of them than walking does, as if they went that much faster)
+      k.vitals.step(dt, { speed: k.motion.speed * (k.load ? k.load.effort : 1), firing: false, ground: { x: k.motion.x, z: k.motion.z, y }, waterDepth, wet });
       // (what they are eating or drinking goes in a little each frame, evenly over its seconds: GDM main.ts)
       const e = k.eating;
       if (e.seconds > 0) {

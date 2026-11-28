@@ -39,6 +39,7 @@ import { fitSettings, RELOAD_KEYS } from './ui/settingsFit';
 import { restartGame } from '../vendor/gdm/src/core/restart';
 import { CAMERA_STYLES, CAMERA_STYLE_NAMES, type CameraStyle } from '../vendor/gdm/src/camera/cameraRig';
 import { Player } from './player/player';
+import { Game } from './game/game';
 import { VitalsPanel } from '../vendor/gdm/src/vitals/vitalsPanel';
 import { Download } from './core/download';
 import { createOcean } from './world/ocean';
@@ -413,6 +414,9 @@ async function start() {
   vitalsPanel.setShown(graphics.vitalsShown);
   vitalsPanel.setUnits(graphics.units);
   hud.topSlot().appendChild(vitalsPanel.element);
+  // THE GAME ITSELF (game/game.ts): the neighbours' lawns near the home lot, the reel mower, pay and money
+  const game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), document.getElementById('ui')!);
+  Object.assign((window as unknown as { mg: object }).mg, { game, player }); // (for testing in the browser's console)
 
   // ---- ⚙ SETTINGS: GDM'S OWN PANEL, FITTED TO THIS GAME (ui/settingsFit.ts), with our own rows in it ----
   const panel = document.querySelector<HTMLElement>('#ui .gd-settings')!;
@@ -543,6 +547,7 @@ async function start() {
     player.update(dt, flying ? { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, paceCap: graphics.paceCap }
       : { moveX: controls.moveX, moveY: controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
     hud.setPace(player.paceName, player.paceRing);
+    if (player.ready) game.update(dt, player.who); // (the mower follows whoever pushes it, and cuts; lawns grow; pay)
     couple.update(dt, elapsed);
     // 4. THE CAMERA, after their bodies have moved and posed this frame (GDM's order: `heroine.update`, then
     //    `rig.update`). First person is fixed to her head: placed before her head had turned, it showed last frame's
