@@ -34,10 +34,13 @@ export const MOWERS: Record<string, MowerKind> = {
 };
 
 /** How far ahead of the one pushing it the mower's middle rolls (metres). */
-export const HANDLE_REACH = 1.2;
+export const HANDLE_REACH = 1.1;
 /** Its two grips, in its own frame: the middle of each (left hand's at +x: the side on their left as they push it), and
  *  how thick they are. Their hands hold these (game/game.ts). */
-export const GRIP = { y: 0.95, z: -0.78, x: 0.2, half: 0.06, radius: 0.018 };
+export const GRIP = { y: 1.05, z: -0.78, x: 0.2, half: 0.06, radius: 0.018,
+  // (how their palms come onto the grips, and which way their fingers go round: tried in the preview, 2026-11-28, as
+  //  the way GDM's hands reach them with their wrists least twisted and their arms not falling short)
+  palm: [0, -0.7, -0.7], wrap: 1 };
 const WHEEL_R = 0.13;
 const REEL_R = 0.09;
 
@@ -102,11 +105,11 @@ export class Mower {
     const handleTop = new THREE.Vector3(0, GRIP.y, GRIP.z);
     for (const side of [-1, 1]) {
       const from = new THREE.Vector3(side * (half - 0.02), WHEEL_R + 0.02, 0);
-      const to = new THREE.Vector3(side * 0.12, 0.62, -0.5);
+      const to = new THREE.Vector3(side * 0.12, 0.68, -0.5);
       this.root.add(bar(from, to, steel));
-      this.root.add(bar(to, new THREE.Vector3(0, 0.66, -0.52), steel));
+      this.root.add(bar(to, new THREE.Vector3(0, 0.72, -0.52), steel));
     }
-    this.root.add(bar(new THREE.Vector3(0, 0.66, -0.52), handleTop, steel));
+    this.root.add(bar(new THREE.Vector3(0, 0.72, -0.52), handleTop, steel));
     const cross = bar(new THREE.Vector3(-0.24, handleTop.y, handleTop.z), new THREE.Vector3(0.24, handleTop.y, handleTop.z), steel);
     this.root.add(cross);
     for (const side of [-1, 1]) {

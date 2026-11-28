@@ -58,6 +58,8 @@ export class Game {
   private readonly actBtn: HTMLButtonElement;
   private readonly hand = { x: 0, z: 0 };
   private elapsed = 0;
+  /** How far ahead of the one pushing it the mower rolls (mower.ts HANDLE_REACH). */
+  reach = HANDLE_REACH;
   // (their hands on the handle: whose, each hand's pose, and the bits worked out each frame)
   private gripping = '';
   private readonly gripPose = { left: new THREE.Matrix4(), right: new THREE.Matrix4() };
@@ -150,8 +152,8 @@ export class Game {
       const x = hand === 'left' ? GRIP.x : -GRIP.x;
       this.gAt.set(x, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
       this.gAxis.set(1, 0, 0).transformDirection(root.matrixWorld);
-      this.gPalm.set(0, -0.7, 0.7).normalize().transformDirection(root.matrixWorld); // (palm onto it: down and ahead)
-      this.gWrap.crossVectors(this.gPalm, this.gAxis);                                // (fingers on round: up and over)
+      this.gPalm.set(GRIP.palm[0], GRIP.palm[1], GRIP.palm[2]).normalize().transformDirection(root.matrixWorld); // (palm onto it)
+      this.gWrap.crossVectors(this.gPalm, this.gAxis).multiplyScalar(GRIP.wrap);                             // (fingers round)
       hands.gripPose(hand, this.gAt, this.gAxis, this.gPalm, this.gWrap, GRIP.radius, this.gripPose[hand]);
       this.gA.set(x - GRIP.half, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
       this.gB.set(x + GRIP.half, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
@@ -179,7 +181,7 @@ export class Game {
     const m = this.mower;
     if (s && m.pushedBy === s.who) {
       // it rolls HANDLE_REACH in front of them, turned their way
-      const x = s.x + Math.sin(s.yaw) * HANDLE_REACH, z = s.z + Math.cos(s.yaw) * HANDLE_REACH;
+      const x = s.x + Math.sin(s.yaw) * this.reach, z = s.z + Math.cos(s.yaw) * this.reach;
       m.place(x, z, s.yaw, this.ground(x, z));
       this.grip(s.who);
       for (const y of this.yards) {
