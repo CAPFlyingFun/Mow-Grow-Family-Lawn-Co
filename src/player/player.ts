@@ -239,9 +239,13 @@ export class Player {
       k.body.setVitals?.(k.vitals.reading);
       k.limits = k.vitals.reading;
     }
-    const k = this.kits[this.who];
-    if (k) rig.update(dt, k.body);
     this.playBreaths();
+  }
+
+  /** Put the camera where it belongs: call after their bodies have updated this frame (characters/couple.ts). */
+  placeCamera(dt: number): void {
+    const k = this.kits[this.who];
+    if (k) this.rig.update(dt, k.body);
   }
 
   /** THEIR BREATHING, HEARD (GDM main.ts `playBreaths`): each with a voice, by the camera's distance from them. */

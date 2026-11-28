@@ -18,9 +18,16 @@ button { touch-action: manipulation; }
    (FIRE, the crosshair, the rounds, L / R, holster, reload, auto or manual aim), the 🔦, the 🚽, crouch and prone (to
    come with GDM's ground poses), and the ⚙ Settings (GDM's own: its map, dome and outfits; ours will come) */
 #ui .gd-fire, #ui .gd-crosshair, #ui .gd-ammo, #ui .gd-hands, #ui .gd-rail-holster, #ui .gd-rail-reload,
-#ui .gd-rail-aim, #ui .gd-rail-light, #ui .gd-bathroom, #ui .gd-stance, #ui .gd-gear, #ui .gd-settings { display: none !important; }
-/* (with the gear hidden, 🔄 takes its corner) */
-#ui .gd-swap { right: calc(var(--safe-right) + 12px); }
+#ui .gd-rail-aim, #ui .gd-rail-light, #ui .gd-bathroom, #ui .gd-stance,
+#ui .gd-gear:not(#mgGear), #ui .gd-settings:not(#mgSettings) { display: none !important; }
+/* our ⚙ layer: its button and panel take touches; the rest lets them through */
+.mg-layer #mgGear, .mg-layer .mg-settings { pointer-events: auto; }
+.mg-settings[hidden] { display: none; }
+.mg-settings { display: flex; flex-direction: column; gap: 6px; max-width: min(360px, 70vw); }
+.mg-check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; }
+.mg-settings .row { justify-content: flex-start; }
+
+.row { justify-content: flex-start; }
 
 /* OUR TESTS: top right, under 🔄 */
 .tests { position: fixed; z-index: 3; right: calc(12px + env(safe-area-inset-right)); top: calc(64px + env(safe-area-inset-top));

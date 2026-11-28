@@ -289,6 +289,20 @@ async function start() {
     hud.setCameraStyle(CAMERA_STYLE_NAMES[cameraStyle]);
   };
   applyView();
+  // OUR ⚙ SETTINGS (index.html): opened and closed by the gear; "Show full readout" kept on this phone (off at first)
+  const gearBtn = document.getElementById('mgGear')!, settingsPanel = document.getElementById('mgSettings')!;
+  document.getElementById('ui')!.appendChild(gearBtn.parentElement!); // (over GDM's controls, which came in after it)
+  gearBtn.addEventListener('click', () => {
+    settingsPanel.hidden = !settingsPanel.hidden;
+    gearBtn.classList.toggle('is-down', !settingsPanel.hidden);
+  });
+  const DEBUG_KEY = 'mg.debug', debugBox = document.getElementById('debugBox') as HTMLInputElement;
+  try { debugBox.checked = localStorage.getItem(DEBUG_KEY) === '1'; } catch { /* (private browsing) */ }
+  hud.setDebug(debugBox.checked);
+  debugBox.addEventListener('change', () => {
+    hud.setDebug(debugBox.checked);
+    try { localStorage.setItem(DEBUG_KEY, debugBox.checked ? '1' : '0'); } catch { /* (private browsing) */ }
+  });
   // GDM'S VITALS CARD (vitals/vitalsPanel.ts), top left where GDM has it (`topSlot`), for the one played
   const vitalsPanel = new VitalsPanel();
   hud.topSlot().appendChild(vitalsPanel.element);
@@ -380,6 +394,11 @@ async function start() {
     player.update(dt, flying ? { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, paceCap: graphics.paceCap }
       : { moveX: controls.moveX, moveY: controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
     hud.setPace(player.paceName, player.paceRing);
+    couple.update(dt, elapsed);
+    // 4. THE CAMERA, after their bodies have moved and posed this frame (GDM's order: `heroine.update`, then
+    //    `rig.update`). First person is fixed to her head: placed before her head had turned, it showed last frame's
+    //    head, and turning on the stick made the view flicker (Joshua, 2026-11-28).
+    player.placeCamera(dt);
     if (!flying && player.ready) {
       // the follow camera's view, put on the one camera the game draws with
       const c = player.rig.camera;
@@ -389,7 +408,6 @@ async function start() {
       fly.pos.copy(c.position); // (the haze, the ground's detail and the readout go by where the camera is)
     }
     ocean.update(dt, camera);
-    couple.update(dt, elapsed);
     const vit = player.panel();
     if (vit) vitalsPanel.show(vit.reading, { speed: vit.speed, week: vit.week, kick: false, winded: vit.winded });
     // the haze and how far the camera sees grow with height (low: a hazy horizon; high: the whole island)
@@ -398,7 +416,7 @@ async function start() {
     fog.far = Math.max(48000, alt * 3.2);
     if (Math.abs(camera.far - fog.far * 1.25) > 1000) { camera.far = fog.far * 1.25; camera.updateProjectionMatrix(); }
     terrain.update(fly.pos, 7); // (up to 7 ms a frame building ground: the rest is drawing)
-    // 4. DRAWN NEAR (0, 0): the world and the camera moved back by the floating origin just for drawing (see the top)
+    // 5. DRAWN NEAR (0, 0): the world and the camera moved back by the floating origin just for drawing (see the top)
     origin.set(Math.round(camera.position.x / ORIGIN_GRID) * ORIGIN_GRID, Math.round(camera.position.z / ORIGIN_GRID) * ORIGIN_GRID);
     world.position.set(-origin.x, 0, -origin.y);
     ocean.origin.copy(origin);
