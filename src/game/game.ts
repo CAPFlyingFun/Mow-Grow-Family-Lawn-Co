@@ -150,14 +150,14 @@ export class Game {
     if (this.prompt === 'KNOCK' && this.knock) { this.economy.act(this.knock); return; }
     if (this.prompt === this.shop.promptWord) { if (this.shop.isOpen) this.shop.close(); else this.shop.open(); return; }
     if (this.mower.pushedBy) { this.letGo(); return; }
-    // Kimberly's weeks (Joshua, 2026-11-28: any mower until 28 weeks, riding preferred from 22, the Cloud Nine to 36)
+    // Kimberly's weeks (Joshua, 2026-11-28: any mower until 28 weeks; then powered push mowers and the Cloud Nine to 36, riding preferred from 30)
     if (s.who === 'kimberly' && !kimberlyCanUse(this.mower.kind, this.player.kimberlyWeek)) {
       this.notice(`Kimberly: "Not at ${Math.floor(this.player.kimberlyWeek)} weeks! Mark, your turn 😅"`);
       return;
     }
-    // (from 22 weeks she would rather ride: she still will push one, and says so)
+    // (from 30 weeks she would rather ride: she still will push a powered one where it's needed, and says so)
     if (s.who === 'kimberly' && this.player.kimberlyWeek >= PREFERS_RIDING_WEEK && isWalkBehind(this.mower.kind)) {
-      this.notice(`Kimberly: "${Math.floor(this.player.kimberlyWeek)} weeks… I'd rather be riding one of these days 😅"`);
+      this.notice(`Kimberly: "${Math.floor(this.player.kimberlyWeek)} weeks… I'd rather be riding, but this yard needs the small one 😅"`);
     }
     this.mower.pushedBy = s.who;
     this.player.setLoad(s.who, { topPace: this.mower.kind.topPace, effort: this.mower.kind.effort });

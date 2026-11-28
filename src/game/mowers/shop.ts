@@ -175,9 +175,9 @@ function herNote(week: number): string {
   if (week >= FIELD_WORK_STOPS_WEEK) return `🤰 Kimberly is ${w} weeks along: no more field work for her now. Mark mows until Hope comes.`;
   const hers = MOWER_KINDS.filter((k) => k.style !== 'robot' && kimberlyCanUse(k, week) && week >= k.pregnantFromWeek);
   const names = hers.length ? hers.map((k) => k.name).slice(0, 3).join(', ') + (hers.length > 3 ? '…' : '') : '';
-  if (week < 22) return `🤰 Kimberly is ${w} weeks along: any mower is fine for her (she'd rather ride from 22 weeks).`;
-  if (week < 28) return `🤰 Kimberly is ${w} weeks along: she'd rather ride now${names ? ` (${names})` : ''}; any mower until 28 weeks.`;
-  return `🤰 Kimberly is ${w} weeks along: only the Cloud Nine's cool cab for her now, until 36 weeks.`;
+  if (week < 28) return `🤰 Kimberly is ${w} weeks along: any mower is fine for her until 28 weeks.`;
+  if (week < 30) return `🤰 Kimberly is ${w} weeks along: no more reel or riding mowers but the Cloud Nine; powered push mowers are fine.`;
+  return `🤰 Kimberly is ${w} weeks along: she'd rather ride the Cloud Nine's cool cab now; a powered push mower if a small yard needs it, until 36 weeks.`;
 }
 
 /** A pink tag on a mower she won't use at her weeks. */
