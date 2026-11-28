@@ -10,6 +10,7 @@
 //                         ("SHED") and calls shop.open() when it is pressed
 //   shop.open() / close() the shop panel (shop.ts)
 //   shop.parkSpot()       where a mower out of the shed is set down, beside it
+//   shedStandIn()         a little wooden tool shed to stand there until stream D's home has one (shed.ts)
 //
 // Money and saving are stream A's (contracts.ts `Wallet`, `SaveStore`); until theirs are in, mocks.ts has stand-ins.
 // ============================================================================
@@ -23,11 +24,12 @@ import { applyLevels, mowerStats, type MowerStats } from './upgrades';
 
 export { HANDLE_REACH, type GripSpec, MowerModel } from './model';
 export { MOWER_KINDS, mowerKind, kimberlyCanUse, type MowerKind } from './specs';
-export { MemorySaveStore, MemoryWallet } from './mocks';
+export { LocalSaveStore, MemorySaveStore, MemoryWallet } from './mocks';
+export { shedStandIn } from './shed';
 export type { MowerStats } from './upgrades';
 
 /** You are "at the shed" within this many metres of its door. */
-export const SHED_REACH = 2.5;
+export const SHED_REACH = 2;
 
 export interface MowerShopOptions {
   readonly wallet: Wallet;
@@ -101,10 +103,11 @@ export function createMowerShop(o: MowerShopOptions): MowerShop {
     onTakeOut: (l) => { takeOut.push(l); },
     atShed: (x, z) => Math.hypot(x - o.shed.x, z - o.shed.z) < SHED_REACH,
     promptWord: 'SHED',
-    // (1.5 m out from the door, turned to face away from it, and a little to one side, so it isn't in the doorway)
+    // (1.5 m out from the door, facing away from it, and 2.2 m to one side: out of the doorway, and its handle far enough
+    //  from the door that PUSH MOWER and SHED are mostly asked in different spots)
     parkSpot: () => ({
-      x: o.shed.x + Math.sin(yaw) * 1.5 + Math.cos(yaw) * 1.2,
-      z: o.shed.z + Math.cos(yaw) * 1.5 - Math.sin(yaw) * 1.2,
+      x: o.shed.x + Math.sin(yaw) * 1.5 + Math.cos(yaw) * 2.2,
+      z: o.shed.z + Math.cos(yaw) * 1.5 - Math.sin(yaw) * 2.2,
       yaw,
     }),
     open: () => panel.open(),
