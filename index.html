@@ -36,34 +36,40 @@
     <div id="offlineNote" class="offline-note hidden"></div>
 
     <div class="hud-top">
-      <div id="readout" class="readout hidden"></div>
+      <!-- left: the readout, and under it GDM's vitals panel for the one played (main.ts) -->
+      <div id="hudLeft" class="hud-left">
+        <div id="readout" class="readout hidden"></div>
+      </div>
       <div class="buttons">
+      <!-- playing: who you play (🔄 swaps), the view (behind them or their eyes), the free camera -->
       <div class="row">
-        <button class="chip" data-go="couple">👫 Couple</button>
+        <button id="swapBtn" class="chip on">🔄 Kimberly</button>
+        <button id="viewBtn" class="chip">👁️ Behind</button>
+        <button id="flyBtn" class="chip">🎥 Free cam</button>
+        <button id="bellyDown" class="chip">🤰 −1%</button>
+        <button id="bellyUp" class="chip">+1%</button>
+      </div>
+      <!-- the free camera: places to jump to, its speed, walking -->
+      <div class="row">
         <button class="chip" data-go="home">🏠 Home lot</button>
         <button class="chip" data-go="arrival">🏖️ Arrival</button>
         <button class="chip" data-go="islet">🏝️ Islet</button>
         <button class="chip" data-go="overview">🗺️ Island</button>
       </div>
-      <div class="row">
+      <div class="row fly-only">
         <button class="chip" data-speed="4">🚶</button>
         <button class="chip" data-speed="15">🚗</button>
         <button class="chip" data-speed="80">🚁</button>
         <button class="chip" data-speed="400">✈️</button>
-      </div>
-      <div class="row">
-        <button id="bellyDown" class="chip">🤰 −1%</button>
-        <button id="bellyUp" class="chip">+1%</button>
-        <button id="coupleWalkBtn" class="chip">👫 Walk them</button>
         <button id="walkBtn" class="chip">🧍 Walk</button>
         <button id="compareBtn" class="chip">🔍 1 m: on</button>
       </div>
       </div>
     </div>
 
-    <!-- Bottom left: the move stick (touch). Bottom right: up / down. -->
+    <!-- Bottom left: the move stick (touch). Bottom right: up / down (the free camera only). -->
     <div id="stick" class="stick"><div id="knob" class="knob"></div></div>
-    <div class="updown">
+    <div class="updown fly-only">
       <button id="upBtn" class="round">▲</button>
       <button id="downBtn" class="round">▼</button>
     </div>

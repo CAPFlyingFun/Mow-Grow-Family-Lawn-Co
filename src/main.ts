@@ -13,6 +13,9 @@ import './style.css';
 import { loadIsland } from './terrain/heights';
 import { TerrainView, DEEP } from './terrain/terrainView';
 import { FlyCamera } from './camera/flyCamera';
+import { Input } from './input/input';
+import { Player } from './player/player';
+import { VitalsPanel } from '../vendor/gdm/src/vitals/vitalsPanel';
 import { Download } from './core/download';
 import { createOcean } from './world/ocean';
 import { createCouple, type CoupleStage } from './characters/couple';
@@ -79,7 +82,16 @@ seabed.rotation.x = -Math.PI / 2;
 seabed.position.y = -60;
 scene.add(seabed);
 
-const fly = new FlyCamera(camera, renderer.domElement);
+const input = new Input(renderer.domElement);
+const fly = new FlyCamera(camera);
+// 🎥 THE FREE CAMERA or PLAYING (Kimberly or Mark, GDM's way: player/player.ts). Playing is the default.
+let flying = false;
+const flyBtn = document.getElementById('flyBtn')!;
+const setFlying = (on: boolean) => {
+  flying = on;
+  document.body.classList.toggle('flying', on);
+  flyBtn.classList.toggle('on', on);
+};
 
 // ---- buttons ----
 const chips = <T extends HTMLElement>(sel: string) => [...document.querySelectorAll<T>(sel)];
@@ -147,6 +159,7 @@ async function start() {
   };
   const go = (name: string) => {
     const [from, at] = PLACES[name]();
+    setFlying(true); // (a place to look at is the free camera's)
     if (fly.walk) { fly.walk = false; walkBtn.classList.remove('on'); }
     fly.lookFrom(from, at);
   };
@@ -169,12 +182,43 @@ async function start() {
     const s = couple.spot, fx = s.x + 6.5, fz = s.z + 2.3;
     return [new THREE.Vector3(fx, ground(fx, fz) + 1.7, fz), new THREE.Vector3(s.x, s.y + 1.1, s.z)];
   };
-  const coupleWalkBtn = document.getElementById('coupleWalkBtn')!;
-  let coupleWalking = false;
-  coupleWalkBtn.addEventListener('click', () => {
-    coupleWalking = !coupleWalking;
-    couple.setWalking(coupleWalking);
-    coupleWalkBtn.classList.toggle('on', coupleWalking);
+  // ---- PLAYING THEM (player/player.ts): each is handed over as their body is made ----
+  const player = new Player(ground);
+  couple.driven = true;
+  const handOver = () => {
+    const b = couple.bodies();
+    for (const who of ['kimberly', 'mark'] as const) {
+      const body = b[who];
+      if (body && !player.has(who)) { const s = couple.standing(who); player.add(who, body, s.x, s.z, s.yaw); }
+    }
+  };
+  // GDM'S VITALS PANEL (vitals/vitalsPanel.ts, as GDM starts it: the list, the basics, both units), for the one played
+  const vitalsPanel = new VitalsPanel();
+  document.getElementById('hudLeft')!.appendChild(vitalsPanel.element);
+  const swapBtn = document.getElementById('swapBtn')!, viewBtn = document.getElementById('viewBtn')!;
+  const showWho = () => { swapBtn.textContent = player.who === 'kimberly' ? '🔄 Kimberly' : '🔄 Mark'; };
+  swapBtn.addEventListener('click', () => { if (flying) setFlying(false); else player.swap(); showWho(); });
+  viewBtn.addEventListener('click', () => {
+    if (flying) setFlying(false);
+    player.toggleView();
+    viewBtn.textContent = player.rig.mode === 'first' ? '👁️ Eyes' : '👁️ Behind';
+    viewBtn.classList.toggle('on', player.rig.mode === 'first');
+  });
+  flyBtn.addEventListener('click', () => {
+    if (!flying) {
+      // the free camera starts where the player's camera is, looking the same way
+      const c = player.rig.camera, d = new THREE.Vector3();
+      c.getWorldDirection(d);
+      fly.lookFrom(c.position.clone(), c.position.clone().add(d));
+    }
+    setFlying(!flying);
+  });
+  // (keys: Tab or R swaps, V the view, F the free camera)
+  addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'Tab' || e.code === 'KeyR') { e.preventDefault(); swapBtn.click(); }
+    else if (e.code === 'KeyV') viewBtn.click();
+    else if (e.code === 'KeyF') flyBtn.click();
   });
   // 🤰 her belly, a test for now (quests and the story will set it): her milk follows it (characters/smiths.ts)
   // (1 % a tap, as GDM's; HELD, it keeps going: after half a second, 10 steps a second, then 25 after two seconds)
@@ -198,6 +242,7 @@ async function start() {
   holdStep('bellyDown', -1);
   holdStep('bellyUp', 1);
   go('couple');
+  setFlying(false); // (but the game starts playing her)
 
   const compareBtn = document.getElementById('compareBtn')!;
   compareBtn.classList.add('on');
@@ -215,9 +260,24 @@ async function start() {
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     elapsed += dt;
     resize(); // (cheap: does nothing unless the screen's size changed)
-    fly.update(dt, ground);
+    const f = input.take();
+    handOver(); // (cheap: does nothing once both are handed over)
+    if (flying || !player.ready) fly.update(dt, flying ? f : { ...f, stickX: 0, stickY: 0, lookX: 0, lookY: 0, zoom: 0, vertical: 0 }, ground);
+    // (while the free camera is on it has the stick: they stand where they were left)
+    if (player.rig.camera.aspect !== camera.aspect) player.rig.resize(innerWidth, innerHeight); // (the follow camera's shape)
+    player.update(dt, flying ? { ...f, stickX: 0, stickY: 0, lookX: 0, lookY: 0, zoom: 0 } : f, couple.belly);
+    if (!flying && player.ready) {
+      // the follow camera's view, put on the one camera the game draws with
+      const c = player.rig.camera;
+      camera.position.copy(c.position);
+      camera.quaternion.copy(c.quaternion);
+      if (camera.fov !== c.fov || camera.near !== c.near) { camera.fov = c.fov; camera.near = c.near; camera.updateProjectionMatrix(); }
+      fly.pos.copy(c.position); // (the haze, the ground's detail and the readout go by where the camera is)
+    }
     ocean.update(dt, camera);
     couple.update(dt, elapsed);
+    const vit = player.panel();
+    if (vit) vitalsPanel.show(vit.reading, { speed: vit.speed, week: vit.week, kick: false, winded: vit.winded });
     // the haze and how far the camera sees grow with height (low: a hazy horizon; high: the whole island)
     const fog = scene.fog as THREE.Fog, alt = Math.max(0, fly.pos.y);
     fog.near = 4000 + alt * 1.2;
@@ -237,7 +297,8 @@ async function start() {
       const g = heights.heightAt(fly.pos.x, fly.pos.z), r = renderer.info.render;
       readout.innerHTML =
         `<b>${fps.toFixed(0)} FPS</b>  Mow & Grow v${__MG_VERSION__} · ${__BUILD_ID__}\n` +
-        `x ${fly.pos.x.toFixed(0)}  z ${fly.pos.z.toFixed(0)}  · ${fly.speed} m/s${fly.walk ? ' · walking' : ''}\n` +
+        `x ${fly.pos.x.toFixed(0)}  z ${fly.pos.z.toFixed(0)}  · ` +
+        (flying ? `🎥 ${fly.speed} m/s${fly.walk ? ' · walking' : ''}\n` : `playing ${player.who === 'kimberly' ? 'Kimberly' : 'Mark'}${player.paceName ? ` · ${player.paceName}` : ''}\n`) +
         `ground ${g.toFixed(1)} m · eyes ${(fly.pos.y - g).toFixed(1)} m up · ${heights.layerAt(fly.pos.x, fly.pos.z)}\n` +
         `${(r.triangles / 1e6).toFixed(2)}M triangles · ${r.calls} draws${terrain.waiting ? ` · building ${terrain.waiting}` : ''}\n` +
         couple.status() + (savedLine() ? `\n${savedLine()}` : '');

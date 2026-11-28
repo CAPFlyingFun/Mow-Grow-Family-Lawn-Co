@@ -43,6 +43,12 @@ export interface Couple {
   readonly belly: number;
   /** where they stand (the middle of their circle) */
   readonly spot: THREE.Vector3;
+  /** Their bodies (null until made), for the player controller (player/player.ts). */
+  bodies(): { kimberly: FastHeroine | null; mark: FastHeroine | null };
+  /** Where each one stands while standing still (x, z) and the way they face (yaw): where play starts. */
+  standing(who: 'kimberly' | 'mark'): { x: number; z: number; yaw: number };
+  /** While the player controller moves them, this file only updates their bodies (no placing, no test circle). */
+  driven: boolean;
 }
 
 /** How fast they walk the test circle (m/s), and how wide it is (m). */
@@ -129,6 +135,12 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   return {
     ready,
     spot,
+    driven: false,
+    bodies: () => ({ kimberly: her, mark: him }),
+    standing(who) {
+      const side = who === 'kimberly' ? -1 : 1;
+      return { x: spot.x - Math.cos(face) * side * 0.7, z: spot.z + Math.sin(face) * side * 0.7, yaw: face };
+    },
     get belly() { return belly; },
     status() {
       const l = her?.liveInfo();
@@ -137,7 +149,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     },
     setWalking(on) {
       walking = on;
-      if (!on) { if (her) place(her, -1); if (him) place(him, 1); }
+      if (!on && !this.driven) { if (her) place(her, -1); if (him) place(him, 1); }
     },
     setBelly(percent) {
       belly = Math.max(0, Math.min(200, Math.round(percent)));
@@ -145,7 +157,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       her?.setBelly(belly);
     },
     update(dt, elapsed) {
-      if (walking) {
+      if (walking && !this.driven) {
         // round the circle, one behind the other (him a little way back)
         angle += (WALK_SPEED / CIRCLE) * dt;
         const walkAt = (body: FastHeroine | null, behind: number) => {

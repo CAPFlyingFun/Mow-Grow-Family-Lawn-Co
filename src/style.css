@@ -70,3 +70,8 @@ button { touch-action: manipulation; }
   max-width: 52vw; text-align: center; color: #fff; background: rgba(150, 70, 20, .9); border-radius: 12px;
   padding: 7px 11px; font: 600 12px/1.35 system-ui, sans-serif; z-index: 20; pointer-events: none; }
 .offline-note.ok { background: rgba(30, 110, 60, .9); }
+
+/* the free camera's own buttons show only while it is on (body.flying: main.ts) */
+body:not(.flying) .fly-only { display: none !important; }
+/* the readout and the vitals panel, stacked on the left */
+.hud-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
