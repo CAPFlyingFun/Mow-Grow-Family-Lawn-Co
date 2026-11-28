@@ -1,6 +1,6 @@
 # Mow & Grow: Family Lawn Co. — Development Plan
 
-**Status: APPROVED by Joshua, 2026-11-28** (written at v0.8.4). This file is the order of work for everyone, people
+**Status: APPROVED by Joshua, 2026-11-28** (written at v0.8.4). **Phase 1 joined up in v0.9.0:** streams A (business), B (mowers and shed), D (the street) and E (grass and plants) are built and wired together in `src/game/game.ts`. This file is the order of work for everyone, people
 and agents: each work stream keeps its own section up to date as it goes. GAME_DESIGN.md holds the design itself.
 
 ---

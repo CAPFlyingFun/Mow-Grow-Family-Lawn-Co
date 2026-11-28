@@ -21,3 +21,7 @@
 
 | App icon (`public/icons/`, `public/favicon.png`; original in `data/art/`) | made by Joshua with Wonder AI, 2026-11-27 | resized only (192 and 180 cropped a little tighter so the faces read at home-screen size) |
 | Offline play (`vite.config.ts` pwa(), `src/core/offline.ts`) | adapted from GDM's `vite.config.ts` pwa() | simpler; adds "save everything" after the first visit, and finds kept files with ignoreVary (see the comment there) |
+| The business's buttons and cards (`src/game/ui/economyUi.ts`, `economy.css`) | look and tap handling from GDM `Game/src/ui/hud.ts` / `hud.css` (94eec0d) | written new in their look |
+| The shed's shop (`src/game/mowers/shop.css`) | GDM's Settings panel look (`hud.css`, 94eec0d) | written new in its look |
+| The yards' plants (`src/world/flora/`) | adapted from GDM `Game/src/world` tree models and tree placing (94eec0d) | new Kauaʻi kinds drawn in code; instanced; kinds share draws |
+| Seeded random numbers (mulberry32, in lots and flora) | public-domain mulberry32 | as-is |

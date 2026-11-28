@@ -194,7 +194,10 @@ export function planYard(lot: Lot, keepOff: KeepOff = () => false, options: Yard
   const rand = rng(seedOf(lot.id));
   const out: Plant[] = [];
   const front = { x: Math.sin(lot.frontYaw), z: Math.cos(lot.frontYaw) };
-  const trunks = lot.obstacles.filter((o) => o.r < 1);
+  // (the trunks: D's own `trees` where the lot gives them, each trunk's real radius; else, as the stand-in lots, the
+  //  small circles in `obstacles`. A real lot's obstacles hold its fence posts, bins and mailbox too, small circles
+  //  every metre along a fence: taken for trunks, every fence post grew a 14 m coconut palm)
+  const trunks = lot.trees ? lot.trees.map((t) => ({ x: t.x, z: t.z, r: t.trunk })) : lot.obstacles.filter((o) => o.r < 1);
   const blocks = lot.obstacles.filter((o) => o.r >= 1);
   const beach = lot.kind === 'beach';
   const family = lot.kind === 'family' || lot.kind === 'home';
