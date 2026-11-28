@@ -124,7 +124,7 @@ export class PhoneUi {
     d.jobs.onChange(() => { this.dirty = true; });
     d.calls.onChange(() => { this.dirty = true; });
     d.wallet.onChange(() => { this.dirty = true; });
-    this.show('jobs');
+    this.show('jobs', false); // (the first tab, the phone still shut)
     this.update(0);
   }
 
@@ -144,14 +144,14 @@ export class PhoneUi {
   }
 
   /** Show a tab (the phone is opened too). */
-  show(tab: PhoneTab): void {
+  show(tab: PhoneTab, open = true): void {
     this.tab = tab;
     for (const [id, t] of this.tabButtons) t.b.classList.toggle('is-on', id === tab);
     this.body.hidden = tab === 'map';
     this.mapBox.hidden = tab !== 'map';
     this.shown = '';
     this.dirty = true;
-    if (this.panel.hidden) this.setOpen(true); // (as it says: the phone is opened too)
+    if (open && this.panel.hidden) this.setOpen(true); // (as it says: the phone is opened too)
   }
 
   /** C's roads, when they are made (the map draws them; WAY THERE routes along them). */

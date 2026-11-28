@@ -1,7 +1,7 @@
 {
   "name": "mow-grow-family-lawn-co",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.10.1",
   "type": "module",
   "description": "Mow & Grow: Family Lawn Co. A 3D family lawn-care business sim on a true-scale Kaua'i (desktop + mobile).",
   "scripts": {
