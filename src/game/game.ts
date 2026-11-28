@@ -18,7 +18,9 @@
 // ============================================================================
 import * as THREE from 'three';
 import { Lawn, blowWind, REGROW_SECONDS } from './lawn';
-import { Mower, MOWERS, HANDLE_REACH } from './mower';
+import { Mower, MOWERS, HANDLE_REACH, GRIP } from './mower';
+import type { GripShape } from '@charb/actor/handGrip';
+import type { Hand } from '../../vendor/gdm/src/core/contracts';
 import type { Player } from '../player/player';
 
 /** A neighbour's yard: whose, how far from the home lot (metres east, south) to look for flat ground, its size. */
@@ -56,6 +58,15 @@ export class Game {
   private readonly actBtn: HTMLButtonElement;
   private readonly hand = { x: 0, z: 0 };
   private elapsed = 0;
+  // (their hands on the handle: whose, each hand's pose, and the bits worked out each frame)
+  private gripping = '';
+  private readonly gripPose = { left: new THREE.Matrix4(), right: new THREE.Matrix4() };
+  private readonly gAt = new THREE.Vector3();
+  private readonly gAxis = new THREE.Vector3();
+  private readonly gPalm = new THREE.Vector3();
+  private readonly gWrap = new THREE.Vector3();
+  private readonly gA = new THREE.Vector3();
+  private readonly gB = new THREE.Vector3();
 
   constructor(
     private readonly world: THREE.Object3D,
@@ -78,7 +89,9 @@ export class Game {
       const since = (Date.now() - (this.save.paidAt[plan.id] ?? 0)) / 1000;
       if (since < REGROW_SECONDS) { lawn.mownLongAgo(since / REGROW_SECONDS); yard.paid = true; }
       this.yards.push(yard);
-      world.add(sign(`🏡 ${plan.owner} · $${price}`, at.x - plan.width / 2 - 0.6, ground(at.x - plan.width / 2 - 0.6, at.z - plan.depth / 2 - 0.6) + 1.6, at.z - plan.depth / 2 - 0.6));
+      // (its sign stands off the lawn's corner, high, so it is not in the way walking past it)
+      const sx = at.x - plan.width / 2 - 1.5, sz = at.z - plan.depth / 2 - 1.5;
+      world.add(sign(`🏡 ${plan.owner} · $${price}`, sx, ground(sx, sz) + 2.6, sz));
     }
     // ---- the mower, parked by the home lot ----
     this.mower = new Mower(MOWERS.reel);
@@ -116,6 +129,44 @@ export class Game {
   private letGo(): void {
     if (this.mower.pushedBy) this.player.setLoad(this.mower.pushedBy as 'kimberly' | 'mark', null);
     this.mower.pushedBy = '';
+    this.release();
+  }
+
+  /**
+   * THEIR HANDS ON THE HANDLE (Joshua, 2026-11-28: "the hands should grip around the handle and the hands move the
+   * mower", both of them): each hand reaches for its grip and closes round it, as GDM's hands hold a rail (GDM main.ts,
+   * the chair's backrest: `gripPose`, `reach` the first time, then `moveReach` as it moves, `hold` the bar). Their palms
+   * come down on the grips from behind and above, the fingers round over the top to the front.
+   */
+  private grip(who: 'kimberly' | 'mark'): void {
+    const hands = this.player.bodyOf(who)?.hands;
+    if (!hands) return;
+    const root = this.mower.root;
+    root.updateMatrixWorld(true);
+    const first = this.gripping !== who;
+    if (first && this.gripping) this.release();
+    for (const hand of ['left', 'right'] as Hand[]) {
+      if (hands.hasGun(hand)) continue;
+      const x = hand === 'left' ? GRIP.x : -GRIP.x;
+      this.gAt.set(x, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
+      this.gAxis.set(1, 0, 0).transformDirection(root.matrixWorld);
+      this.gPalm.set(0, -0.7, 0.7).normalize().transformDirection(root.matrixWorld); // (palm onto it: down and ahead)
+      this.gWrap.crossVectors(this.gPalm, this.gAxis);                                // (fingers on round: up and over)
+      hands.gripPose(hand, this.gAt, this.gAxis, this.gPalm, this.gWrap, GRIP.radius, this.gripPose[hand]);
+      this.gA.set(x - GRIP.half, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
+      this.gB.set(x + GRIP.half, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
+      const shape: GripShape = { kind: 'cylinder', a: [this.gA.x, this.gA.y, this.gA.z], b: [this.gB.x, this.gB.y, this.gB.z], radius: GRIP.radius };
+      if (first) { hands.reach(hand, this.gripPose[hand], undefined, true); hands.hold(hand, shape); }
+      else { hands.moveReach(hand, this.gripPose[hand]); hands.hold(hand, shape, true); }
+    }
+    this.gripping = who;
+  }
+
+  /** Their hands let go and come back to their own pose. */
+  private release(): void {
+    const hands = this.gripping ? this.player.bodyOf(this.gripping as 'kimberly' | 'mark')?.hands : null;
+    if (hands) for (const hand of ['left', 'right'] as Hand[]) { hands.hold(hand, null); hands.reach(hand, null); }
+    this.gripping = '';
   }
 
   /** Each frame (after the player has moved): the mower follows whoever pushes it and cuts; lawns grow; pay. */
@@ -130,6 +181,7 @@ export class Game {
       // it rolls HANDLE_REACH in front of them, turned their way
       const x = s.x + Math.sin(s.yaw) * HANDLE_REACH, z = s.z + Math.cos(s.yaw) * HANDLE_REACH;
       m.place(x, z, s.yaw, this.ground(x, z));
+      this.grip(s.who);
       for (const y of this.yards) {
         if (!y.lawn.contains(x, z, 1)) continue;
         y.lawn.cut(m.lastX, m.lastZ, x, z, m.kind.cutWidth);

@@ -34,7 +34,10 @@ export const MOWERS: Record<string, MowerKind> = {
 };
 
 /** How far ahead of the one pushing it the mower's middle rolls (metres). */
-export const HANDLE_REACH = 0.95;
+export const HANDLE_REACH = 1.2;
+/** Its two grips, in its own frame: the middle of each (left hand's at +x: the side on their left as they push it), and
+ *  how thick they are. Their hands hold these (game/game.ts). */
+export const GRIP = { y: 0.95, z: -0.78, x: 0.2, half: 0.06, radius: 0.018 };
 const WHEEL_R = 0.13;
 const REEL_R = 0.09;
 
@@ -96,7 +99,7 @@ export class Mower {
     knife.position.set(0, 0.03, -0.03);
     this.root.add(knife);
     // the handle: two bars from the axle back and up to a T with red grips, at a pushing height
-    const handleTop = new THREE.Vector3(0, 0.95, -0.78);
+    const handleTop = new THREE.Vector3(0, GRIP.y, GRIP.z);
     for (const side of [-1, 1]) {
       const from = new THREE.Vector3(side * (half - 0.02), WHEEL_R + 0.02, 0);
       const to = new THREE.Vector3(side * 0.12, 0.62, -0.5);
@@ -109,7 +112,7 @@ export class Mower {
     for (const side of [-1, 1]) {
       const g = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 10), grip);
       g.rotation.z = Math.PI / 2;
-      g.position.set(side * 0.2, handleTop.y, handleTop.z);
+      g.position.set(side * GRIP.x, handleTop.y, handleTop.z);
       this.root.add(g);
     }
   }
@@ -128,7 +131,7 @@ export class Mower {
     this.root.rotation.set(0, yaw, 0);
   }
 
-  /** Where the one pushing it holds it (the middle of its T handle, on the ground below), in world metres. */
+  /** Where the one pushing it stands (behind its handle, on the ground), in world metres. */
   handleSpot(out: { x: number; z: number }): { x: number; z: number } {
     out.x = this.x - Math.sin(this.yaw) * HANDLE_REACH;
     out.z = this.z - Math.cos(this.yaw) * HANDLE_REACH;

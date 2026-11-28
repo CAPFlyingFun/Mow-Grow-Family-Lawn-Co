@@ -91,6 +91,11 @@ body:not(.flying) .fly-only { display: none !important; }
   #rotate-cover { display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 1000; box-sizing: border-box;
     text-align: center; background: radial-gradient(95% 60% at 50% 46%, #101a2e 0%, #04060d 72%); color: #eaf2ff; pointer-events: auto;
     font-family: -apple-system, 'SF Pro Display', 'Segoe UI', Arial, sans-serif; }
+  /* (saved to the Home Screen, iOS can leave the page a little short of the screen upright, after a turn: the strip
+     under it showed the page's sky blue (Joshua, 2026-11-28). The cover reaches the screen's full height, and the
+     page behind it is the cover's own dark, so nothing light can show.) */
+  #rotate-cover { bottom: auto; height: 100lvh; min-height: 100%; }
+  html, body { background: #04060d; }
   /* Nothing behind the cover is drawn or touched while upright. */
   #stage, #loading, .updown, .offline-note { visibility: hidden; }
 }

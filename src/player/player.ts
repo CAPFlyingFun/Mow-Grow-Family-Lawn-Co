@@ -25,7 +25,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { Pace, PACE_TUNING, NO_LIMITS, type PaceLimits } from '../../vendor/gdm/src/input/pace';
-import { BodyTurn, type TurnInput } from '../../vendor/gdm/src/input/bodyTurn';
+import { BodyTurn, wrapAngle, type TurnInput } from '../../vendor/gdm/src/input/bodyTurn';
 import { PlayerMotion, type Walls } from '../../vendor/gdm/src/input/playerMotion';
 import { CameraRig } from '../../vendor/gdm/src/camera/cameraRig';
 import { HeroineVitals, lungsOfSave, type VitalsReading } from '../../vendor/gdm/src/vitals/heroineVitals';
@@ -47,6 +47,9 @@ const OPEN_GROUND: Walls = {
     return out;
   },
 };
+
+/** The camera eases back behind their head this long after the last drag (seconds), at this rate (1/s). */
+const BACK_BEHIND_AFTER = 3, BACK_BEHIND_RATE = 2.5;
 
 // ---- GDM's numbers, as its main.ts has them ----
 /** Seconds to bend over once winded (GDM main.ts WINDED_IN). */
@@ -113,6 +116,10 @@ export class Player {
   /** Kimberly's pregnancy chart (her look's): her belly % -> her week, for her vitals. */
   private readonly plan = new PregnancyPlan((SMITH_LOOKS.kimberly.body as { pregnancy?: unknown }).pregnancy);
   private readonly eyeAt = new THREE.Vector3();
+  /** Where their (hidden) guns are put down: kept, never drawn. */
+  private readonly gunsPutAway = new THREE.Group();
+  /** Seconds since the camera was last dragged (BACK_BEHIND_AFTER). */
+  private sinceLook = 0;
   /** The stick's way last frame (to tell a turn right round: GDM's `turnedBack`, a pace lost). */
   private lastMoveX = 0;
   private lastMoveY = 0;
@@ -128,6 +135,9 @@ export class Player {
 
   constructor(private readonly ground: (x: number, z: number) => number) {
     this.rig.groundAt = ground;
+    // THE DRONE flies anywhere near them (GDM keeps it within 70 m of the map's middle, its dome city: here the middle
+    // of the island is 22 km away, so it was pulled under the ground there: Joshua, 2026-11-28, "underground, lol")
+    this.rig.droneLimit = Infinity;
     this.rig.setZoom(ZOOM_START);
     this.sound.setVolume(MASTER_VOLUME);
   }
@@ -139,6 +149,9 @@ export class Player {
     const turn = new BodyTurn();
     turn.reset(yaw);
     body.setFacing?.(turn); // (a body that turns its parts apart reads its turning every frame)
+    // NO GUNS IN THEIR HANDS (GDM's bodies start holding Blaze's two pistols, hidden here): put down, out of the world,
+    // so their hands are free to hold a mower's handle (and anything else later) and their arms hang naturally
+    if (body.hands) for (const hand of ['left', 'right'] as const) if (body.hands.hasGun(hand)) body.hands.releaseGun(hand, this.gunsPutAway);
     const look = SMITH_LOOKS[who].body as { model?: string; lungs?: unknown; heart?: unknown };
     const vitals = new HeroineVitals({ age: AGE[who], weeks: 0, male: who === 'mark', ...lungsOfSave(look) });
     this.train(vitals);
@@ -213,6 +226,9 @@ export class Player {
     return k ? { who: this.who, x: k.motion.x, z: k.motion.z, yaw: k.turn.base, speed: k.motion.speed } : null;
   }
 
+  /** One of them's body (for their hands: game/game.ts holds the mower's handle with them). */
+  bodyOf(who: Who): FastHeroine | null { return this.kits[who]?.body ?? null; }
+
   /** Give one of them something to push (a mower's top pace and effort), or take it away (null). */
   setLoad(who: Who, load: { topPace: number; effort: number } | null): void {
     const k = this.kits[who];
@@ -272,6 +288,14 @@ export class Player {
   update(dt: number, f: PlayInput, kimberlyBelly: number, pregnant: boolean): void {
     const rig = this.rig;
     rig.applyLook(f.lookX, f.lookY);
+    // BEHIND THEM, ON ITS OWN (Joshua, 2026-11-28: follow and shoulder "lock directly behind the player and link to the
+    // head ... manual camera override but after 3s, will default back behind"): a drag turns the camera; BACK_BEHIND_AFTER
+    // seconds after the last drag it eases round behind their head again.
+    if (f.lookX || f.lookY) this.sinceLook = 0; else this.sinceLook += dt;
+    const behindOf = this.kits[this.who];
+    if (behindOf && rig.mode === 'third' && (rig.style === 'follow' || rig.style === 'shoulder') && this.sinceLook > BACK_BEHIND_AFTER) {
+      rig.yaw += wrapAngle(behindOf.turn.head - rig.yaw) * (1 - Math.exp(-dt * BACK_BEHIND_RATE));
+    }
     if (rig.mode === 'third' && f.zoom) rig.applyZoom(f.zoom);
     // THE DRONE CAMERA (a camera style: CAM on the right): the stick flies the camera and they stand (GDM)
     const drone = rig.mode === 'third' && rig.style === 'drone';
