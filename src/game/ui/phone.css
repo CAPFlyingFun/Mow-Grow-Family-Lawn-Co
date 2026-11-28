@@ -1,0 +1,120 @@
+/* ============================================================================
+   phone.css -- the 📱 business phone app's look (src/game/ui/phoneUi.ts, mapView.ts), in GDM's look.
+
+   Made from GDM's Settings panel look (vendor/gdm/src/ui/hud.css .gd-settings, GDM commit c07b6b0: dark glass, a teal
+   line, gold headings) and its round buttons (.gd-button), under our own names (economy.css has the shared ones:
+   .mg-btn, .mg-panel, .mg-job, .mg-pill), so nothing of GDM's is changed. GDM's colour variables (--navy, --line,
+   --teal, --gold, --text, --safe-*) come from `.gd-hud`.
+
+   PHONE FIRST (Joshua's iPhone 15 Plus): the game is played held sideways (a phone held upright is covered by "rotate
+   your device"), so the phone app must fit a stage about 430 px tall less the iPhone's safe edges: it takes the
+   screen's height less a margin, at most 560 px, and is 360 px wide at most. Every button a thumb taps is 44 px or
+   more. Where it starts: the top middle, under the money; Settings -> Edit controls moves and sizes it.
+   ============================================================================ */
+
+.gd-hud .mg-phone {
+  top: calc(var(--safe-top) + 56px); left: 50%; transform: translateX(-50%);
+  width: min(360px, calc(100% - var(--safe-left) - var(--safe-right) - 24px));
+  height: min(560px, calc(100% - var(--safe-top) - var(--safe-bottom) - 64px));
+  display: flex; flex-direction: column;
+  padding: 0; overflow: hidden;
+  border-radius: 18px; /* (a phone's rounder corners than GDM's Settings) */
+  /* (no z-index: it comes after the money and the yard banner in the HUD, so it is drawn over them; Edit controls'
+     sheet, z-index 50, stays over it) */
+}
+.gd-hud .mg-phone[hidden] { display: none; }
+.gd-hud.is-editing .mg-phone[hidden] { display: flex !important; }
+
+/* ---- the top: the business's name, the time, ✕ ---- */
+.gd-hud .mg-phone-head {
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 0 0 0 14px; min-height: 44px;
+  border-bottom: 1px solid rgba(94, 232, 200, 0.25);
+}
+.gd-hud .mg-phone-name { flex: 1; font-size: 12px; letter-spacing: 0.12em; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gd-hud .mg-phone-time { font-size: 12px; font-weight: 700; opacity: 0.8; white-space: nowrap; }
+.gd-hud .mg-phone-close { width: 44px; height: 44px; flex: none; padding: 0; font-size: 15px; border: 0; border-radius: 0 18px 0 0; background: transparent; }
+
+/* ---- the four tabs ---- */
+.gd-hud .mg-phone-tabs { flex: none; display: flex; border-bottom: 1px solid rgba(94, 232, 200, 0.25); }
+.gd-hud .mg-tab {
+  position: relative; flex: 1; min-height: 44px; padding: 0 2px;
+  border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--text);
+  font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap; opacity: 0.7;
+  touch-action: none;
+}
+.gd-hud .mg-tab.is-on { opacity: 1; border-bottom-color: var(--teal); background: rgba(94, 232, 200, 0.12); }
+.gd-hud .mg-tab-badge {
+  position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box;
+  border-radius: 8px; background: var(--gold); color: #10182a; font-size: 10px; line-height: 16px; text-align: center;
+}
+.gd-hud .mg-tab-badge[hidden] { display: none; }
+
+/* ---- a tab's page: scrolls past the phone's height, as GDM's Settings does ---- */
+.gd-hud .mg-phone-body {
+  flex: 1; min-height: 0; padding: 4px 14px 12px;
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+}
+.gd-hud .mg-phone-body[hidden] { display: none; }
+.gd-hud .mg-phone-body h2.mg-part:first-child { border-top: 0; margin-top: 6px; }
+.gd-hud .mg-phone .mg-foot { white-space: pre-line; margin-top: 10px; }
+/* a row's 📍 (find it on the map): small, at the row's right */
+.gd-hud .mg-job { position: relative; }
+.gd-hud .mg-job .mg-where { position: absolute; right: 0; bottom: 6px; flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 15px; }
+.gd-hud .mg-job .mg-state { padding-right: 48px; }
+.gd-hud .mg-job .mg-offer { padding-right: 48px; }
+
+/* ---- 💵 money ---- */
+.gd-hud .mg-balance { margin: 8px 0 6px; font-size: 22px; font-weight: 700; color: var(--gold); text-align: center; }
+.gd-hud .mg-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gd-hud .mg-total {
+  display: flex; flex-direction: column; gap: 1px; padding: 6px 8px;
+  border: 1px solid rgba(94, 232, 200, 0.25); border-radius: 10px; font-size: 13px; font-weight: 700;
+}
+.gd-hud .mg-total small { font-size: 10px; letter-spacing: 0.1em; opacity: 0.6; }
+.gd-hud .mg-phone .is-in { color: var(--teal); }
+.gd-hud .mg-phone .is-out { color: #ff9a9a; }
+/* the last 7 days: a pair of thin bars each (earned, spent) */
+.gd-hud .mg-bars { display: flex; align-items: flex-end; gap: 6px; height: 64px; margin: 10px 0 2px; }
+.gd-hud .mg-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; position: relative; padding-bottom: 13px; box-sizing: border-box; }
+.gd-hud .mg-bar i { display: block; width: 40%; min-height: 1px; border-radius: 2px 2px 0 0; }
+.gd-hud .mg-bar i.is-in { background: var(--teal); }
+.gd-hud .mg-bar i.is-out { background: #ff9a9a; }
+.gd-hud .mg-bar small { position: absolute; bottom: 0; left: 0; right: 0; font-size: 9px; text-align: center; opacity: 0.6; }
+.gd-hud .mg-flyers { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; }
+.gd-hud .mg-flyers span { flex: none; }
+.gd-hud .mg-pill:disabled { opacity: 0.4; }
+
+/* ---- 🗺️ the map: fills the page; its card over its foot ---- */
+.gd-hud .mg-phone-mapbox { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.gd-hud .mg-phone-mapbox[hidden] { display: none; }
+.gd-hud .mg-map { flex: 1; min-height: 120px; position: relative; }
+.gd-hud .mg-map-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.gd-hud .mg-map-tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 6px; }
+.gd-hud .mg-map-btn { width: 44px; height: 44px; padding: 0; font-size: 18px; }
+.gd-hud .mg-map-info {
+  flex: none; padding: 5px 12px 7px; font-size: 11px; line-height: 1.3; opacity: 0.8;
+  border-top: 1px solid rgba(94, 232, 200, 0.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.gd-hud .mg-map-card {
+  position: absolute; left: 8px; right: 8px; bottom: 30px; max-height: 62%; overflow-y: auto; touch-action: pan-y;
+  display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; align-items: baseline;
+  padding: 8px 56px 8px 12px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 12px; background: rgba(4, 6, 13, 0.94); font-size: 13px;
+}
+.gd-hud .mg-map-card[hidden] { display: none; }
+.gd-hud .mg-map-card > b { font-weight: 700; }
+.gd-hud .mg-map-card > .mg-price { color: var(--gold); font-weight: 700; }
+.gd-hud .mg-map-card > .mg-state { grid-column: 1 / -1; font-size: 11px; opacity: 0.8; }
+.gd-hud .mg-map-card .mg-job { grid-column: 1 / -1; border-top: 0; padding: 0; }
+.gd-hud .mg-map-card .mg-job .mg-state, .gd-hud .mg-map-card .mg-job .mg-offer { padding-right: 0; }
+.gd-hud .mg-map-card .mg-go { grid-column: 1 / -1; margin-top: 6px; flex: none; }
+.gd-hud .mg-card-close { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; padding: 0; font-size: 14px; border: 0; background: transparent; }
+
+/* ---- the 📱 button wobbles while a call rings (and the phone is shut) ---- */
+@keyframes mg-ring {
+  0%, 60%, 100% { rotate: 0deg; }
+  10%, 30%, 50% { rotate: -14deg; }
+  20%, 40% { rotate: 14deg; }
+}
+.gd-hud .mg-phone-btn.is-ringing { animation: mg-ring 1.4s ease-in-out infinite; border-color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .gd-hud .mg-phone-btn.is-ringing { animation: none; } }

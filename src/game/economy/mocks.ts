@@ -11,13 +11,15 @@
 // None of this is the game's real content: delete it once D's lots and E's grass are wired.
 // ============================================================================
 
-import type { LawnPatch, Lot, LotKind } from '../contracts';
+import type { LawnPatch, LotKind } from '../contracts';
+import type { MailboxLot } from './calls';
 import { TUNING } from './tuning';
 
 /** The couple's home lot (GAME_DESIGN.md 4: "at the home lot near the water"). */
 export const HOME = { x: 21902, z: -41 };
 
-function rectLot(id: string, kind: LotKind, owner: string, east: number, south: number, w: number, d: number): Lot {
+/** A mock lot, with a mailbox as D's LotDetail has one (Phase 2's flyers): 2.2 m beside the entry, nearer the road. */
+function rectLot(id: string, kind: LotKind, owner: string, east: number, south: number, w: number, d: number): MailboxLot {
   const x = HOME.x + east, z = HOME.z + south;
   return {
     id, kind, owner,
@@ -27,11 +29,12 @@ function rectLot(id: string, kind: LotKind, owner: string, east: number, south: 
     lawns: [{ outer: [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]], holes: [] }],
     lawnArea: w * d,
     obstacles: [],
+    mailbox: kind === 'home' ? null : { x: x - 2.2, z: z + d / 2 + 2.75 },
   };
 }
 
 /** Home first (the tutorial), then v0.8's three neighbours (game.ts YARDS), with their sizes and prices kept. */
-export const MOCK_LOTS: readonly Lot[] = [
+export const MOCK_LOTS: readonly MailboxLot[] = [
   rectLot('home', 'home', 'Home', -8, 6, 10, 8),
   rectLot('akana', 'family', 'The Akanas', 30, -10, 12, 9),
   rectLot('lee', 'cottage', 'Mrs. Lee', 10, 35, 14, 10),
