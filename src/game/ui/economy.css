@@ -68,6 +68,14 @@
 .gd-hud .mg-job .mg-price { color: var(--gold); font-weight: 700; }
 .gd-hud .mg-job .mg-state { grid-column: 1 / -1; font-size: 11px; opacity: 0.75; }
 .gd-hud .mg-job.is-due .mg-state, .gd-hud .mg-job.is-inProgress .mg-state { color: var(--teal); opacity: 1; }
+.gd-hud .mg-job.is-offer .mg-state { color: var(--gold); opacity: 1; }
+/* an offer's two answers: pills in GDM's button look */
+.gd-hud .mg-offer { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 4px; }
+.gd-hud .mg-pill {
+  flex: 1; min-height: 32px; border: 2px solid var(--line); border-radius: 16px; background: var(--navy);
+  color: var(--text); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; touch-action: none;
+}
+.gd-hud .mg-pill.is-yes { border-color: var(--teal); background: rgba(94, 232, 200, 0.28); }
 .gd-hud .mg-ledger { margin: 0; padding: 0; list-style: none; font-size: 11px; }
 .gd-hud .mg-ledger li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; opacity: 0.85; }
 .gd-hud .mg-ledger .is-in { color: var(--teal); }

@@ -10,7 +10,8 @@
 //   care       1, less a third for each thing damaged (a flower bed run over, a pot knocked: `recordDamage`)
 // The four are weighed (TUNING.quality.weights) into one score, and the score into stars (TUNING.quality.stars).
 //
-// PAY = the price, plus a tip by stars (0 % at 3★, up to 25 % at 5★: TUNING.tipShare).
+// PAY = the price (less for poor work: 60 % at 1★, 85 % at 2★, Joshua 2026-11-28: TUNING.payShare), plus a tip by stars
+// (0 % at 3★, up to 25 % at 5★: TUNING.tipShare).
 // REPUTATION = the average of the latest stars (TUNING.reputationJobs); it makes neighbours likelier to say yes.
 //
 // All pure functions with every number in tuning.ts, so they can be tried and tuned without the game.
@@ -74,6 +75,11 @@ export function starsFor(score: number): number {
   let stars = 1;
   for (const at of Q.stars) if (score >= at) stars++;
   return stars;
+}
+
+/** What is paid of `price` for `stars` (whole dollars). */
+export function payFor(price: number, stars: number): number {
+  return Math.round(price * (TUNING.payShare[Math.round(stars)] ?? 1));
 }
 
 /** The tip for `stars` on a job of `price` (whole dollars). */
