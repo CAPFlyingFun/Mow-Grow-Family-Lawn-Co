@@ -161,3 +161,24 @@ html:not(.gd-playing) .rotate-phone { display: none; }
 .gd-hud .mg-yard { top: calc(var(--safe-top) + 52px); font-size: 13px; }
 .gd-hud .mg-yard[hidden] { display: none; }
 .gd-hud.is-editing .mg-yard[hidden] { display: block !important; }
+
+/* ---- EVERYTHING ON SCREEN 20 % SMALLER (v0.10.2) ------------------------------------------------------------------
+   Joshua, 2026-11-28: "Look at the default size of everything.., it's too big. Shrink the size of everything about 20%
+   smaller so if normally 100%, will be at 80%". The whole heads-up display (GDM's controls, Settings, the vitals card,
+   and ours: money, yard, phone, shop, drive badge) is drawn at 80 %: made 125 % as big as the stage and scaled down to
+   fit it exactly, so every place given as a share of the screen (GDM's corners, Edit controls' saved places) stays
+   where it was, only smaller. Sizes set in Edit controls go on top of this (a control at 100 % there is 80 % drawn).
+   GDM's MOVE stick and our phone's map measure the finger against their drawn size, so they still follow the thumb.
+   The phone's safe edges (notch, home bar) are made 125 % here so, once scaled, they are the real edges again. */
+#stage .gd-hud {
+  inset: auto; left: 0; top: 0;
+  width: calc(100% / 0.8); height: calc(100% / 0.8);
+  transform: scale(0.8); transform-origin: 0 0;
+  --safe-left: calc(env(safe-area-inset-left, 0px) / 0.8); --safe-right: calc(env(safe-area-inset-right, 0px) / 0.8);
+  --safe-top: calc(env(safe-area-inset-top, 0px) / 0.8); --safe-bottom: calc(env(safe-area-inset-bottom, 0px) / 0.8);
+}
+/* (Edit controls' own sheet is drawn at full size again: its handles are placed in the stage's real pixels) */
+#stage .gd-hud > .gd-layout-editor {
+  inset: auto !important; left: 0 !important; top: 0 !important; width: 80% !important; height: 80% !important;
+  transform: scale(1.25); transform-origin: 0 0;
+}

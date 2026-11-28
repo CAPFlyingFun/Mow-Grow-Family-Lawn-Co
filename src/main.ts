@@ -513,9 +513,21 @@ async function start() {
   // (GDM's core/restart.ts: a reload while the old game is still on the graphics chip has two at once)
   setRestart(() => {
     renderer.setAnimationLoop(null);
+    // (v0.10.2, Joshua: a Reset "restarted twice and crashed": every mesh's shape and picture handed back to the
+    //  graphics chip one by one first, not left for the page's end, so the new game never loads on top of the old)
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+      for (const mat of mats) {
+        for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+        mat.dispose();
+      }
+    });
     renderer.dispose();
     renderer.forceContextLoss();
-    window.setTimeout(() => location.reload(), 150);
+    // (a little longer than GDM's 150 ms: the phone gets time to let go before the page starts again)
+    window.setTimeout(() => location.reload(), 600);
   });
 
   // ---- the frame loop ----
