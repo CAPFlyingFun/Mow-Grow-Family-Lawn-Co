@@ -153,3 +153,73 @@ export interface OwnedMower {
   readonly levels: Readonly<Record<UpgradeTrack, number>>;
   readonly fleet: 'personal' | 'business';
 }
+
+// ================================================================================================= PHASE 2 (v0.9.1)
+// Joshua said "Keep working" (2026-11-28) after Phase 1 went live: Phase 2 is C (roads), B (riding mowers, pickup,
+// trailer, auto-travel), F (the couple's mind, mowing patterns) and A (the phone app, the map). As before, the streams
+// meet only here; the integrator wires them in src/game/game.ts and src/main.ts.
+
+// ---------------------------------------------------------------------------------------------------------- C: roads
+
+/** A point on the ground (world metres, the island's own x and z). */
+export interface XZ { readonly x: number; readonly z: number }
+
+/** A way from one place to another along the roads. */
+export interface Route {
+  /** The way, a point every few metres, from `from` (joined onto the nearest road) to `to`. */
+  readonly points: readonly XZ[];
+  /** How long, in metres along the roads (for auto-travel's ETA). */
+  readonly metres: number;
+  /** The roads it takes, by name, in order ("Kūhiō Hwy", "Kuamoʻo Rd", the street's own name...). */
+  readonly roads: readonly string[];
+}
+
+/** C's roads: Wailua's real main roads and the procedural streets between them (D's street is one of them). */
+export interface RoadNetwork {
+  /** The roads drawn on the ground (asphalt, lines, verges), near in detail, far simple. */
+  readonly group: THREE.Object3D;
+  /** The nearest point on any road to (x, z), how far it is, and that road's name. */
+  nearest(x: number, z: number): { readonly x: number; readonly z: number; readonly metres: number; readonly road: string };
+  /** A way along the roads (null: no way, e.g. off the network's map). */
+  route(from: XZ, to: XZ): Route | null;
+  /** Is (x, z) on a road's driven part (for cars and the pickup; a little margin round it)? */
+  onRoad(x: number, z: number, margin?: number): boolean;
+  /** Each frame, for where the camera is. */
+  update(camera: THREE.Camera): void;
+}
+
+// ---------------------------------------------------------------------------------------------- B: things you drive
+
+/** Something driven (a riding mower, the pickup): what the game and the camera need from it. */
+export interface Driven {
+  readonly root: THREE.Object3D;
+  /** Where it is and which way it points (radians, 0 = +Z), and how fast it goes (m/s, back is negative). */
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly speed: number;
+  /** Where the driver sits (local to root) and where they get on and off (world). */
+  readonly seat: { readonly x: number; readonly y: number; readonly z: number };
+  doorSpot(out: { x: number; z: number }): void;
+  /** Each frame while driven: the stick (`steer` -1 left .. 1 right, `throttle` -1 back .. 1 forward). */
+  drive(dt: number, steer: number, throttle: number): void;
+  /** Each frame driven or not (wheels, engine sound, settling on the ground). */
+  tick(dt: number): void;
+}
+
+// ------------------------------------------------------------------------------------------------- F: the mind
+
+/** What the couple's mind needs to know about a lawn to mow it in stripes (F's planner). */
+export interface MowArea {
+  readonly lotId: string;
+  readonly outline: LawnOutline;
+}
+
+/** F's mowing planner: a lawn's passes (a lap round the edge first, then stripes along its long side). */
+export interface MowPlan {
+  /** The path to walk or drive, in order, a point every half metre or so. */
+  readonly path: readonly XZ[];
+  /** The stripe way (radians), and how many passes. */
+  readonly stripeYaw: number;
+  readonly passes: number;
+}

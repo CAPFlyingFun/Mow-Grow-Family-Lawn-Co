@@ -78,7 +78,9 @@ Each has: what it owns, what it builds, what it reuses, and "done when". Order i
 - **Riding mowers driven**, then the **pickup truck**, then **trailers** (load the mower up a ramp), later dump truck,
   box truck, flatbed. Light-sim driving (Truck Driving Simulator touch), and **auto-travel** Lords Mobile style (ETA
   from the real road distance, a 🛻 on the map, speed-ups earned in game, recall).
-- **Pregnancy limits**: push mowers to 20 weeks, riding 20–28, Cloud Nine only 28–36, she stops field work at 36.
+- **Pregnancy limits** (Joshua, 2026-11-28): any mower to 28 weeks (stand-on counts as riding); then powered push
+  mowers when needed and the Cloud Nine to 36, riding preferred from 30; no hand reel after 28; field work stops at 36.
+  Play her on the big mower and him on the small one (or the other way): **each of them can have a mower out**.
 - *Done when*: buy the gas push mower with lawn money, upgrade it, mow faster and better; then drive the pickup with
   the mower on a trailer to a job.
 
@@ -132,7 +134,7 @@ Each has: what it owns, what it builds, what it reuses, and "done when". Order i
 three push mowers, upgrades) · D (one street of houses with real yards) · E (GDM flora; grass at scale).
 → *Playable*: walk your street, mow real yards, get rated, buy and upgrade mowers, everything saved.
 
-**Phase 2 — on the road:** C (roads) · B (riding mowers, pickup, trailer, auto-travel) · F (the couple's mind,
+**Phase 2 — on the road (started 2026-11-28, v0.9.1: Joshua, "Keep working"):** C (roads) · B (riding mowers, pickup, trailer, auto-travel) · F (the couple's mind,
 mowing patterns) · A (phone app, map).
 → *Playable*: drive to jobs across Wailua; the one you are not playing works too.
 
