@@ -1,19 +1,29 @@
 // ============================================================================
 // floraPlan.ts: WHERE THE PLANTS GO, worked out in plain numbers (no drawing here, so it can be checked on its own).
 //
-// The yard plants of a Wailua street (Kauaʻi's east side): coconut palms, plumeria (frangipani), the odd great
-// monkeypod, hibiscus hedges, ti plants, low shrubs, and bedding flowers. Each planted one is a `Plant`: its kind, where
-// it stands, how tall, its turn and its tint. flora.ts draws them.
+// The yard plants of a Wailua street (Kauaʻi's east side). Joshua, 2026-11-28: "Yeah, lot of tropical 🌴 plants 🪴".
+//   trees     coconut palm, plumeria (frangipani), the odd great monkeypod, breadfruit (ʻulu), pandanus (hala, on
+//             its stilt roots: beach lots), fan palm, areca palms in clumps
+//   clumps    banana, heliconia (lobster claw), bird of paradise
+//   hedges    hibiscus, or bougainvillea (magenta or orange) along a lawn's side or back
+//   beds      ti (green or red), croton (bright mixed leaves), ginger and anthurium (red flowers, for shady beds), low
+//             shrubs, bedding flowers
+// Each planted one is a `Plant`: its kind (and `variant`: the orange bougainvillea), where it stands, how tall, its turn
+// and its tint. flora.ts draws them.
 //
 // planYard(lot)   reads a lot (contracts.ts `Lot`, from the lots stream D) and plants it:
 //   TREES      every small circle in its `obstacles` (a trunk, under 1 m round) gets a tree, sized so its trunk matches
 //              that circle: coconuts by the beach, plumeria and coconuts in family yards, a monkeypod in a big yard, the
 //              church or the park
 //   BEDS       every hole in its lawns that is not a path, not a tree's ring and not the house is a garden bed: filled
-//              with flowers, ti, low shrubs (a hibiscus in a big one)
+//              with flowers, ti, croton, ginger or anthurium, low shrubs; a bird of paradise, a heliconia or a banana in a
+//              big one (family yards lean to bananas and flowers, beach lots to palms)
 //   TREE RINGS a hole round a trunk gets a ring of flowers or low shrubs round the tree's foot
-//   HEDGES     hibiscus along the sides and back of each lawn (an edge not facing the street), just off the grass; never
-//              on any lawn, in the house or across the driveway's end
+//   HEDGES     only SOME yards (Joshua, 2026-11-28, asked whether every yard gets hedges: "Random"): about HEDGE_SHARE of
+//              lots, each picking hibiscus or bougainvillea; along some of each lawn's sides and back (an edge not facing
+//              the street), bushes a little apart, the odd gap; never on any lawn, in the house or across the driveway
+//   CORNERS    the odd clump just off a lawn's corner: bananas and heliconia in family yards, areca palms or a pandanus by
+//              the beach, croton and ti elsewhere
 //   PATHS      a long hole that crosses its lawn (touching two opposite edges) is a path: left bare
 // planScatter(area)  a verge, a garden or wild ground filled at a density (shrubs, ti, flowers, now and then a palm).
 //
@@ -22,8 +32,20 @@
 // ============================================================================
 import type { Lot, LawnOutline, Ring } from '../../game/contracts';
 
-export type FloraKind = 'coconut' | 'plumeria' | 'monkeypod' | 'hibiscus' | 'ti' | 'shrub' | 'flowers';
-export const FLORA_KINDS: readonly FloraKind[] = ['coconut', 'plumeria', 'monkeypod', 'hibiscus', 'ti', 'shrub', 'flowers'];
+export type FloraKind =
+  | 'coconut' | 'plumeria' | 'monkeypod' | 'breadfruit' | 'pandanus' | 'fanPalm' | 'areca'
+  | 'banana' | 'heliconia' | 'birdOfParadise'
+  | 'hibiscus' | 'bougainvillea'
+  | 'ti' | 'croton' | 'ginger' | 'shrub' | 'flowers';
+export const FLORA_KINDS: readonly FloraKind[] = [
+  'coconut', 'plumeria', 'monkeypod', 'breadfruit', 'pandanus', 'fanPalm', 'areca', 'banana', 'heliconia', 'birdOfParadise',
+  'hibiscus', 'bougainvillea', 'ti', 'croton', 'ginger', 'shrub', 'flowers',
+];
+/** The trees (kept off nothing: they stand on D's trunk circles, or are new obstacles of their own). */
+export const TREE_KINDS: ReadonlySet<FloraKind> = new Set(['coconut', 'plumeria', 'monkeypod', 'breadfruit', 'pandanus', 'fanPalm', 'areca']);
+/** Share of lots that get a hedge at all (Joshua: "Random"), and of a hedged lawn's sides and back that get one. */
+export const HEDGE_SHARE = 0.45;
+const HEDGE_SIDE_SHARE = 0.65;
 
 /** Each kind's numbers. Heights in metres; TRUNK its trunk's radius at its foot as a share of its height (0: walked through). */
 export interface KindSpec {
@@ -35,8 +57,18 @@ export const KIND_SPECS: Readonly<Record<FloraKind, KindSpec>> = {
   coconut: { size: [7, 14], trunk: 0.017 },
   plumeria: { size: [3, 6], trunk: 0.036 },
   monkeypod: { size: [9, 15], trunk: 0.045 },
+  breadfruit: { size: [8, 13], trunk: 0.035 },
+  pandanus: { size: [4, 8], trunk: 0.03 },
+  fanPalm: { size: [3, 7], trunk: 0.03 },
+  areca: { size: [3, 6], trunk: 0.02 },
+  banana: { size: [2.5, 5], trunk: 0.025 },
+  heliconia: { size: [1.5, 3], trunk: 0 },
+  birdOfParadise: { size: [0.9, 1.5], trunk: 0 },
   hibiscus: { size: [1.2, 1.9], trunk: 0 },
+  bougainvillea: { size: [1.5, 2.6], trunk: 0 },
   ti: { size: [1.1, 2.4], trunk: 0 },
+  croton: { size: [0.6, 1.5], trunk: 0 },
+  ginger: { size: [0.6, 1.4], trunk: 0 },
   shrub: { size: [0.5, 1.1], trunk: 0 },
   flowers: { size: [0.25, 0.5], trunk: 0 },
 };
@@ -49,6 +81,8 @@ export interface Plant {
   readonly height: number;
   readonly turn: number;
   readonly tint: readonly [number, number, number];
+  /** Which look of its kind (bougainvillea: 0 magenta, 1 orange). */
+  readonly variant?: number;
 }
 
 /** An area to fill (a verge, a garden, wild ground): its ring, what grows there, how thick (plants a 10 m²). */
@@ -141,35 +175,69 @@ export interface YardOptions {
   readonly hedges?: boolean;
 }
 
-/** PLANT A LOT (see the top): its trees, beds, tree rings and hedges. */
+/** A pick from weighted choices: `[kind, weight]` pairs. */
+function weighted(rand: () => number, choices: ReadonlyArray<readonly [FloraKind, number]>): FloraKind {
+  let total = 0;
+  for (const c of choices) total += c[1];
+  let r = rand() * total;
+  for (const c of choices) { r -= c[1]; if (r <= 0) return c[0]; }
+  return choices[choices.length - 1][0];
+}
+
+/** The tint a kind is given (ti is coloured by it; the rest only lighter or darker). */
+function tintFor(kind: FloraKind, rand: () => number): [number, number, number] {
+  return kind === 'ti' ? tiTint(rand) : greenTint(rand, kind === 'hibiscus' || kind === 'bougainvillea' ? 0.12 : 0.25);
+}
+
+/** PLANT A LOT (see the top): its trees, beds, tree rings, corners and (in some yards) hedges. */
 export function planYard(lot: Lot, keepOff: KeepOff = () => false, options: YardOptions = {}): Plant[] {
   const rand = rng(seedOf(lot.id));
   const out: Plant[] = [];
   const front = { x: Math.sin(lot.frontYaw), z: Math.cos(lot.frontYaw) };
   const trunks = lot.obstacles.filter((o) => o.r < 1);
   const blocks = lot.obstacles.filter((o) => o.r >= 1);
+  const beach = lot.kind === 'beach';
+  const family = lot.kind === 'family' || lot.kind === 'home';
+  const big = lot.kind === 'park' || lot.kind === 'church' || lot.lawnArea > 450;
+  // (this yard's own hedge: from its own seeded draw, so it is a fair coin toss a lot and the rest of the yard's planting
+  //  does not shift with it)
+  const hedgeRand = rng(seedOf(`${lot.id}:hedge`));
+  const hedged = options.hedges ?? hedgeRand() < HEDGE_SHARE;
+  const hedgeKind: FloraKind = hedgeRand() < 0.6 ? 'hibiscus' : 'bougainvillea';
+  const hedgeVariant = hedgeRand() < 0.5 ? 0 : 1;
   const free = (x: number, z: number, pad: number): boolean => {
     if (keepOff(x, z)) return false;
     for (const b of blocks) if ((x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + pad) ** 2) return false;
     for (const t of trunks) if ((x - t.x) ** 2 + (z - t.z) ** 2 < (t.r + pad) ** 2) return false;
     return true;
   };
-  const add = (kind: FloraKind, x: number, z: number, height: number, tint: readonly [number, number, number]): void => {
-    out.push({ kind, x, z, height, turn: rand() * Math.PI * 2, tint });
+  const add = (kind: FloraKind, x: number, z: number, height: number, tint: readonly [number, number, number], variant = 0): void => {
+    out.push({ kind, x, z, height, turn: rand() * Math.PI * 2, tint, variant });
   };
 
   // ---- TREES on the trunks D left room for ----
-  const big = lot.kind === 'park' || lot.kind === 'church' || lot.lawnArea > 450;
+  const treeMix: ReadonlyArray<readonly [FloraKind, number]> = beach
+    ? [['coconut', 55], ['pandanus', 25], ['fanPalm', 10], ['plumeria', 10]]
+    : big
+      ? [['monkeypod', 40], ['breadfruit', 20], ['coconut', 25], ['plumeria', 15]]
+      : [['plumeria', 35], ['coconut', 25], ['breadfruit', 15], ['areca', 15], ['fanPalm', 10]];
   for (const t of trunks) {
-    let kind: FloraKind;
-    const r = rand();
-    if (lot.kind === 'beach') kind = r < 0.8 ? 'coconut' : 'plumeria';
-    else if (big) kind = r < 0.5 ? 'monkeypod' : r < 0.8 ? 'coconut' : 'plumeria';
-    else kind = r < 0.5 ? 'plumeria' : 'coconut';
+    const kind = weighted(rand, treeMix);
     // (sized so its trunk fills the circle D drew for it, within the kind's heights)
     const s = KIND_SPECS[kind], h = Math.max(s.size[0], Math.min(s.size[1], t.r / s.trunk));
     add(kind, t.x, t.z, h * (0.92 + rand() * 0.16), greenTint(rand));
   }
+
+  // what grows in a bed (and its middle, where there is room for something taller)
+  const bedEdge: ReadonlyArray<readonly [FloraKind, number]> = [['flowers', 6], ['croton', 2], ['shrub', 1], ['ginger', 1]];
+  const bedMiddle: ReadonlyArray<readonly [FloraKind, number]> = family
+    ? [['flowers', 4], ['ti', 2], ['croton', 2], ['ginger', 2], ['shrub', 1], ['birdOfParadise', 1]]
+    : beach
+      ? [['ti', 3], ['croton', 2], ['shrub', 2], ['flowers', 2], ['birdOfParadise', 1]]
+      : [['flowers', 3], ['ti', 3], ['croton', 2], ['shrub', 2], ['ginger', 1], ['birdOfParadise', 1]];
+  const bedBig: ReadonlyArray<readonly [FloraKind, number]> = family
+    ? [['banana', 3], ['heliconia', 2], ['hibiscus', 1]]
+    : beach ? [['areca', 2], ['heliconia', 1], ['hibiscus', 1]] : [['heliconia', 2], ['banana', 1], ['hibiscus', 1]];
 
   for (const lawn of lot.lawns) {
     for (const hole of lawn.holes) {
@@ -178,38 +246,65 @@ export function planYard(lot: Lot, keepOff: KeepOff = () => false, options: Yard
       if (isPath(hole, lawn.outer)) continue;
       const trunk = trunks.find((t) => inRing(hole, t.x, t.z));
       if (trunk) {
-        // ---- A TREE'S RING: flowers or low shrubs round its foot ----
-        const kind: FloraKind = rand() < 0.6 ? 'flowers' : 'shrub';
+        // ---- A TREE'S RING: flowers, croton or low shrubs round its foot ----
+        const kind = weighted(rand, [['flowers', 5], ['shrub', 2], ['croton', 2]]);
         const ringR = Math.max(trunk.r + 0.35, Math.min(distToRing(hole, trunk.x, trunk.z) - 0.25, trunk.r + 0.9));
         const count = Math.max(4, Math.round((2 * Math.PI * ringR) / (kind === 'flowers' ? 0.45 : 0.7)));
         const a0 = rand() * Math.PI * 2;
         for (let i = 0; i < count; i++) {
           const a = a0 + (i / count) * Math.PI * 2, x = trunk.x + Math.cos(a) * ringR, z = trunk.z + Math.sin(a) * ringR;
-          if (!keepOff(x, z) && inRing(hole, x, z)) add(kind, x, z, sized(kind, rand) * (kind === 'shrub' ? 0.7 : 1), greenTint(rand, 0.25));
+          if (!keepOff(x, z) && inRing(hole, x, z)) add(kind, x, z, sized(kind, rand) * (kind === 'flowers' ? 1 : 0.7), tintFor(kind, rand));
         }
         continue;
       }
-      // ---- A BED: a loose grid of plants inside it, kept off its edge ----
-      const roomy = area > 6;
+      // ---- A BED: a loose grid of plants inside it, kept off its edge; one big plant in a roomy one ----
+      let bigDone = area < 6;
       for (let z = box.z0 + 0.3; z <= box.z1; z += 0.55) for (let x = box.x0 + 0.3; x <= box.x1; x += 0.55) {
         const jx = x + (rand() - 0.5) * 0.3, jz = z + (rand() - 0.5) * 0.3;
         if (!inRing(hole, jx, jz)) continue;
         const edge = distToRing(hole, jx, jz);
         if (edge < 0.2 || !free(jx, jz, 0.2)) continue;
-        const r = rand();
         let kind: FloraKind;
-        if (edge < 0.5) kind = r < 0.8 ? 'flowers' : 'shrub';
-        else if (roomy && edge > 0.8 && r < 0.12) kind = 'hibiscus';
-        else kind = r < 0.45 ? 'flowers' : r < 0.75 ? 'ti' : 'shrub';
-        // (tall ones spaced out: a ti or a hibiscus takes its neighbours' room)
-        if ((kind === 'ti' || kind === 'hibiscus') && rand() < 0.35) kind = 'flowers';
-        add(kind, jx, jz, sized(kind, rand), kind === 'ti' ? tiTint(rand) : greenTint(rand, 0.25));
+        if (!bigDone && edge > 0.9) { kind = weighted(rand, bedBig); bigDone = true; }
+        else if (edge < 0.5) kind = weighted(rand, bedEdge);
+        else kind = weighted(rand, bedMiddle);
+        // (tall ones spaced out: they take their neighbours' room)
+        if ((kind === 'ti' || kind === 'birdOfParadise') && rand() < 0.35) kind = 'flowers';
+        add(kind, jx, jz, sized(kind, rand), tintFor(kind, rand));
       }
     }
   }
 
-  // ---- HEDGES along each lawn's sides and back ----
-  if (options.hedges !== false) {
+  // ---- CORNERS: the odd clump just off a lawn's corner ----
+  const cornerMix: ReadonlyArray<readonly [FloraKind, number]> = beach
+    ? [['areca', 3], ['pandanus', 1], ['ti', 1], ['croton', 1]]
+    : family ? [['banana', 3], ['heliconia', 2], ['croton', 1], ['ti', 1]] : [['croton', 2], ['ti', 2], ['heliconia', 1], ['banana', 1]];
+  for (const lawn of lot.lawns) {
+    const r = lawn.outer;
+    for (let i = 0; i < r.length; i++) {
+      if (rand() > 0.35) continue;
+      const p = r[i], prev = r[(i + r.length - 1) % r.length], next = r[(i + 1) % r.length];
+      // (out from the corner: away from its two neighbours along the ring)
+      let ox = 2 * p[0] - prev[0] - next[0], oz = 2 * p[1] - prev[1] - next[1];
+      const ol = Math.hypot(ox, oz);
+      if (ol < 1e-6) continue;
+      ox /= ol; oz /= ol;
+      if (inRing(r, p[0] + ox * 0.3, p[1] + oz * 0.3)) { ox = -ox; oz = -oz; }
+      const x = p[0] + ox * 1.3, z = p[1] + oz * 1.3;
+      if (!free(x, z, 0.8) || Math.hypot(x - lot.entry.x, z - lot.entry.z) < 4) continue;
+      if (lot.lawns.some((l) => onLawn(l, x, z, 0.5))) continue;
+      const kind = weighted(rand, cornerMix);
+      add(kind, x, z, sized(kind, rand), tintFor(kind, rand));
+      // (a clump: a second, smaller one beside it)
+      if (kind === 'banana' || kind === 'areca' || kind === 'heliconia') {
+        const a = rand() * Math.PI * 2, x2 = x + Math.cos(a) * 0.9, z2 = z + Math.sin(a) * 0.9;
+        if (free(x2, z2, 0.5) && !lot.lawns.some((l) => onLawn(l, x2, z2, 0.4))) add(kind, x2, z2, sized(kind, rand) * 0.8, tintFor(kind, rand));
+      }
+    }
+  }
+
+  // ---- HEDGES: only in some yards, along some of each lawn's sides and back ----
+  if (hedged) {
     for (const lawn of lot.lawns) {
       const r = lawn.outer, cw = signedArea(r) > 0;
       for (let i = 0; i < r.length; i++) {
@@ -220,13 +315,16 @@ export function planYard(lot: Lot, keepOff: KeepOff = () => false, options: Yard
         if (!cw) { nx = -nx; nz = -nz; }
         if (inRing(r, (a[0] + b[0]) / 2 + nx * 0.3, (a[1] + b[1]) / 2 + nz * 0.3)) { nx = -nx; nz = -nz; }
         if (nx * front.x + nz * front.z > 0.5) continue; // (facing the street: the front stays open)
-        const h = sized('hibiscus', rand), step = h * 0.75, off = 0.35 + h * 0.3;
+        if (rand() > HEDGE_SIDE_SHARE) continue;         // (not every side)
+        // (bushes about their own width apart, the odd one missing: a hedge, not a wall)
+        const h = sized(hedgeKind, rand), step = h * 1.0, off = 0.35 + h * 0.3;
         for (let s = step / 2; s < len; s += step) {
+          if (rand() < 0.12) continue;
           const x = a[0] + (ex / len) * s + nx * off, z = a[1] + (ez / len) * s + nz * off;
           if (!free(x, z, 0.6)) continue;
           if (Math.hypot(x - lot.entry.x, z - lot.entry.z) < 4) continue;
           if (lot.lawns.some((l) => onLawn(l, x, z, 0.3))) continue;
-          add('hibiscus', x, z, h * (0.92 + rand() * 0.16), greenTint(rand, 0.12));
+          add(hedgeKind, x, z, h * (0.92 + rand() * 0.16), tintFor(hedgeKind, rand), hedgeKind === 'bougainvillea' ? hedgeVariant : 0);
         }
       }
     }
@@ -269,6 +367,13 @@ function isPath(hole: Ring, outer: Ring): boolean {
 }
 
 // ---------------------------------------------------------------------------------------------------------- an area
+/** What grows in each kind of area (weights). */
+const SCATTER_MIX: Readonly<Record<'verge' | 'garden' | 'wild', ReadonlyArray<readonly [FloraKind, number]>>> = {
+  verge: [['shrub', 30], ['ti', 20], ['croton', 15], ['flowers', 15], ['birdOfParadise', 5], ['areca', 5], ['fanPalm', 3], ['coconut', 5], ['bougainvillea', 5]],
+  garden: [['flowers', 35], ['ti', 15], ['croton', 12], ['ginger', 10], ['birdOfParadise', 8], ['heliconia', 8], ['shrub', 7], ['banana', 5]],
+  wild: [['shrub', 30], ['hibiscus', 12], ['heliconia', 12], ['banana', 10], ['ti', 10], ['coconut', 10], ['fanPalm', 4], ['pandanus', 7], ['breadfruit', 5], ['monkeypod', 4]],
+};
+
 /** FILL AN AREA (a verge, a garden, wild ground): a jittered grid at `density` plants a 10 m², at most 5,000. */
 export function planScatter(area: ScatterArea, keepOff: KeepOff = () => false): Plant[] {
   const mix = area.mix ?? 'verge';
@@ -280,12 +385,8 @@ export function planScatter(area: ScatterArea, keepOff: KeepOff = () => false): 
     if (out.length >= 5000) return out;
     const jx = x + (rand() - 0.5) * step * 0.8, jz = z + (rand() - 0.5) * step * 0.8;
     if (!inRing(area.ring, jx, jz) || keepOff(jx, jz)) continue;
-    const r = rand();
-    let kind: FloraKind;
-    if (mix === 'garden') kind = r < 0.5 ? 'flowers' : r < 0.75 ? 'ti' : r < 0.92 ? 'shrub' : 'hibiscus';
-    else if (mix === 'wild') kind = r < 0.5 ? 'shrub' : r < 0.7 ? 'hibiscus' : r < 0.85 ? 'ti' : r < 0.97 ? 'coconut' : 'monkeypod';
-    else kind = r < 0.55 ? 'shrub' : r < 0.8 ? 'ti' : r < 0.95 ? 'flowers' : 'coconut';
-    out.push({ kind, x: jx, z: jz, height: sized(kind, rand), turn: rand() * Math.PI * 2, tint: kind === 'ti' ? tiTint(rand) : greenTint(rand, 0.25) });
+    const kind = weighted(rand, SCATTER_MIX[mix]);
+    out.push({ kind, x: jx, z: jz, height: sized(kind, rand), turn: rand() * Math.PI * 2, tint: tintFor(kind, rand), variant: kind === 'bougainvillea' ? (rand() < 0.5 ? 0 : 1) : 0 });
   }
   return out;
 }
