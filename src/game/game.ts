@@ -1,64 +1,59 @@
 // ============================================================================
-// game.ts: THE FIRST GAMEPLAY: mowing the neighbours' lawns for money.
+// game.ts: THE GAME ITSELF, JOINED UP (Phase 1: DEVELOPMENT_PLAN.md). Each part is a work stream's; this file only
+// joins them (it is the integrator's, as `src/game/contracts.ts` says):
 //
-//   THE YARDS     a few neighbours' lawns near the home lot (YARDS), each laid down on the flattest ground found near
-//                 its spot (`flattest`: Joshua, "automatically find locations with minimal elevation changes"), with a
-//                 sign over it: whose it is and what they pay. They start overgrown.
-//   THE MOWER     the old reel push mower, parked by the home lot. Walk up to its handle and tap PUSH (or press E): it
-//                 rolls in front of you, cutting a stripe; tap LET GO to leave it.
-//                 Pushing it: no faster than a jog, and harder work than walking (their stamina goes quicker).
-//                 Kimberly stops using push mowers at 20 weeks (Joshua's plan): she'll say so.
-//   PAY           a lawn mown to PAID_AT (95 %) pays its price at once: money (💵 top middle) and a notice.
-//                 Then it grows back over REGROW_SECONDS (lawn.ts) and can be mown and paid for again.
-//   SAVED         the money, and when each yard was last paid, are kept on this phone (SAVE_KEY): a lawn paid a while ago
-//                 comes back as grown as it would be.
+//   D  THE STREET (world/lots)        the couple's home and 14 neighbours on a real street near the Wailua River:
+//                                      houses, driveways, fences, and each yard's lawns as real shapes
+//   E  GRASS AND PLANTS (game/grass, world/flora)
+//                                      every lawn's grass (cut stripes, regrowing over a game week) and the yards'
+//                                      palms, plumeria, hedges and beds
+//   A  THE BUSINESS (game/core, game/economy, game/ui)
+//                                      the save, the game clock, money, customers (KNOCK at the door), jobs offered
+//                                      to accept or decline, graded ⭐ 1-5 and paid; the couple's own lawn first, as the
+//                                      tutorial (unpaid)
+//   B  MOWERS AND THE SHED (game/mowers)
+//                                      the shed at home (SHED): buy, sell, trade in, upgrade (Hill Climb style) and take
+//                                      a mower out; the one out is parked by the shed, pushed with both hands
 //
-// Its own pieces of screen (in GDM's look): the 💵 money (top middle) and the yard you stand in and how much of it is
-// mown (under it). PUSH MOWER / LET GO is GDM's own prompt button (movable in Settings -> Edit controls).
+// WHAT HAPPENS EACH FRAME (`update`, after the player has moved):
+//   the mower follows whoever pushes it (its handle 1.1 m ahead of them, turned their way), their hands on its grips;
+//   its blade cuts the lawn under it; the business's clock moves on (lawns grow by it; jobs are watched, graded, paid);
+//   the prompt button says what can be done here: LET GO / PUSH MOWER / SHED / KNOCK; the yard banner says whose yard
+//   this is and how it stands.
 // ============================================================================
 import * as THREE from 'three';
-import { Lawn, blowWind, REGROW_SECONDS } from './lawn';
-import { Mower, MOWERS, HANDLE_REACH, GRIP } from './mower';
 import type { GripShape } from '@charb/actor/handGrip';
 import type { Hand } from '../../vendor/gdm/src/core/contracts';
 import type { Player } from '../player/player';
 import { addControls } from '../../vendor/gdm/src/ui/layoutEditor';
+import { createNeighbourhood, type Neighbourhood } from '../world/lots';
+import { plantStreet, type Street } from './grass/demo';
+import { createEconomy, type Economy } from './economy/economy';
+import type { EconomyPrompt } from './economy/jobs';
+import { ECONOMY_CONTROLS } from './ui/economyUi';
+import { createMowerShop, kimberlyCanUse, shedStandIn, HANDLE_REACH, type MowerModel, type MowerShop } from './mowers';
 
-/** A neighbour's yard: whose, how far from the home lot (metres east, south) to look for flat ground, its size. */
-interface YardPlan { readonly id: string; readonly owner: string; readonly east: number; readonly south: number; readonly width: number; readonly depth: number }
-const YARDS: readonly YardPlan[] = [
-  { id: 'akana', owner: 'The Akanas', east: 30, south: -10, width: 12, depth: 9 },
-  { id: 'lee', owner: 'Mrs. Lee', east: 10, south: 35, width: 14, depth: 10 },
-  { id: 'silva', owner: 'The Silvas', east: -35, south: 20, width: 18, depth: 12 },
-];
-/** A lawn pays when this share of it is mown. */
-const PAID_AT = 0.95;
-/** Its price: this much a square metre, plus a call-out (rounded to whole dollars). */
-const PER_SQUARE_METRE = 0.2, CALL_OUT = 5;
 /** You can take hold of the mower within this far of its handle (metres). */
 const REACH = 1.4;
-const SAVE_KEY = 'mg.game.v1';
+/** The street's seed: the same street every time (world/lots). */
+const STREET_SEED = 1;
 
-interface Save { money: number; paidAt: Record<string, number> }
-
-interface Yard {
-  readonly plan: YardPlan;
-  readonly lawn: Lawn;
-  readonly price: number;
-  /** It has been mown and paid for, and has not grown back enough to need it again. */
-  paid: boolean;
-}
+type Who = 'kimberly' | 'mark';
 
 export class Game {
-  private readonly yards: Yard[] = [];
-  readonly mower: Mower;
-  private money = 0;
-  private save: Save = { money: 0, paidAt: {} };
+  readonly hood: Neighbourhood;
+  readonly street: Street;
+  readonly economy: Economy;
+  readonly shop: MowerShop;
+  /** The mower out of the shed now (parked, or pushed). */
+  mower: MowerModel;
   private readonly moneyEl: HTMLElement;
   private readonly yardEl: HTMLElement;
   private readonly hand = { x: 0, z: 0 };
-  private elapsed = 0;
-  /** How far ahead of the one pushing it the mower rolls (mower.ts HANDLE_REACH). */
+  /** What the prompt says now (null: hidden), and the knock it stands for. */
+  private prompt: string | null = null;
+  private knock: EconomyPrompt | null = null;
+  /** How far ahead of the one pushing it the mower rolls (mowers HANDLE_REACH). */
   reach = HANDLE_REACH;
   // (their hands on the handle: whose, each hand's pose, and the bits worked out each frame)
   private gripping = '';
@@ -69,6 +64,7 @@ export class Game {
   private readonly gWrap = new THREE.Vector3();
   private readonly gA = new THREE.Vector3();
   private readonly gB = new THREE.Vector3();
+  private readonly pushAt = { x: 0, z: 0 };
 
   constructor(
     private readonly world: THREE.Object3D,
@@ -80,32 +76,44 @@ export class Game {
     private readonly setPrompt: (label: string | null) => void,
     uiHost: HTMLElement,
   ) {
-    this.load();
-    // ---- the yards ----
-    for (const plan of YARDS) {
-      const at = flattest(ground, home.x + plan.east, home.z + plan.south, plan.width, plan.depth);
-      const lawn = new Lawn(plan.width, plan.depth);
-      lawn.place(at.x, at.z, 0, ground);
-      world.add(lawn.mesh);
-      const price = Math.round(plan.width * plan.depth * PER_SQUARE_METRE + CALL_OUT);
-      const yard: Yard = { plan, lawn, price, paid: false };
-      // (paid a while ago: grown back as far as it would have; long enough ago, overgrown and due again)
-      const since = (Date.now() - (this.save.paidAt[plan.id] ?? 0)) / 1000;
-      if (since < REGROW_SECONDS) { lawn.mownLongAgo(since / REGROW_SECONDS); yard.paid = true; }
-      this.yards.push(yard);
-      // (its sign stands off the lawn's corner, high, so it is not in the way walking past it)
-      const sx = at.x - plan.width / 2 - 1.5, sz = at.z - plan.depth / 2 - 1.5;
-      world.add(sign(`🏡 ${plan.owner} · $${price}`, sx, ground(sx, sz) + 2.6, sz));
-    }
-    // ---- the mower, parked by the home lot ----
-    this.mower = new Mower(MOWERS.reel);
-    const mx = home.x + 4, mz = home.z + 2;
-    this.mower.place(mx, mz, Math.PI / 2, ground(mx, mz));
-    world.add(this.mower.root);
-    // ---- its pieces of screen ----
-    // (inside GDM's HUD, as its own controls are, so Settings -> Edit controls moves and sizes them too: Joshua,
-    //  2026-11-28, "really all of the UI"; GDM v0.2.185 layoutEditor.ts `addControls`)
     const layer = uiHost.querySelector<HTMLElement>('.gd-hud') ?? uiHost;
+    // ---- D: the street ----
+    this.hood = createNeighbourhood(ground, STREET_SEED, home);
+    world.add(this.hood.group);
+    if (this.hood.problems.length) console.warn('[lots]', this.hood.problems);
+    // ---- E: every lawn's grass, and the yards planted ----
+    this.street = plantStreet(this.hood.lots, ground);
+    world.add(this.street.group);
+    // ---- A: the business (its save, clock, money, customers and jobs), with the lawns handed in ----
+    this.economy = createEconomy({ lots: this.hood.lots, notice, uiRoot: uiHost, cutWidth: () => this.mower?.kind.cutWidth ?? 0.45 });
+    for (const lot of this.hood.lots) this.economy.attachLawns(lot.id, this.street.lawns.get(lot.id) ?? []);
+    addControls([...ECONOMY_CONTROLS]);
+    // ---- B: the shed at home, its shop, and the mower out ----
+    // (the shed stands beside the couple's driveway end, its door facing the way their mower is parked, so the mower
+    //  taken out is set down just where D left room for it: the shop parks it 1.5 m out from the door and 2.2 m aside)
+    const park = this.hood.home.mower;
+    const shedYaw = park.yaw;
+    const shed = {
+      x: park.x - Math.sin(shedYaw) * 1.5 - Math.cos(shedYaw) * 2.2,
+      z: park.z - Math.cos(shedYaw) * 1.5 + Math.sin(shedYaw) * 2.2,
+      yaw: shedYaw,
+    };
+    const shedMesh = shedStandIn();
+    shedMesh.position.set(shed.x, ground(shed.x, shed.z), shed.z);
+    shedMesh.rotation.y = shedYaw;
+    world.add(shedMesh);
+    this.shop = createMowerShop({
+      wallet: this.economy.wallet, save: this.economy.save, uiRoot: uiHost, notice, ground, shed,
+      kimberlyWeek: () => this.player.kimberlyWeek,
+    });
+    addControls([{ id: 'mgShop', selector: '.mg-shop', label: 'Mower shop (the shed)', whenNeeded: true }]);
+    this.mower = this.bringOut();
+    this.shop.onTakeOut(() => {
+      this.letGo();
+      this.mower.dispose();
+      this.mower = this.bringOut();
+    });
+    // ---- the money and the yard banner (top middle) ----
     this.moneyEl = el('div', 'mg-money', layer);
     this.yardEl = el('div', 'mg-yard', layer);
     this.yardEl.textContent = '🏡 Yard · % mown'; // (what Edit controls shows before you stand in one)
@@ -114,23 +122,36 @@ export class Game {
       { id: 'mgMoney', selector: '.mg-money', label: 'Money (💵)' },
       { id: 'mgYard', selector: '.mg-yard', label: 'Yard (how much is mown)', whenNeeded: true },
     ]);
-    addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && this.prompt !== null) this.act(); });
     // (before the rest of the HUD, so its Settings panel opens over them)
     layer.insertBefore(this.yardEl, layer.firstChild);
     layer.insertBefore(this.moneyEl, layer.firstChild);
+    this.economy.wallet.onChange(() => this.showMoney());
     this.showMoney();
+    addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && this.prompt !== null) this.act(); });
   }
 
-  /** What the prompt says now (null: hidden). */
-  private prompt: string | null = null;
+  /** The mower out of the shed, made and parked by the shed door (a corded one plugged in at the house). */
+  private bringOut(): MowerModel {
+    const m = this.shop.makeModel(this.shop.out());
+    const p = this.shop.parkSpot();
+    m.place(p.x, p.z, p.yaw, this.ground(p.x, p.z));
+    m.lastX = p.x; m.lastZ = p.z;
+    // (the corded mower's socket: by the house, where the couple start, 0.4 m up)
+    const h = this.hood.home.spawn;
+    m.setSocket({ x: h.x, y: this.ground(h.x, h.z) + 0.4, z: h.z });
+    this.world.add(m.root);
+    return m;
+  }
 
-  /** PUSH or LET GO (GDM's prompt button, or E). */
+  /** The prompt button, or E: LET GO, PUSH MOWER, SHED or KNOCK, whichever it says. */
   act(): void {
     const s = this.player.spot();
     if (!s) return;
+    if (this.prompt === 'KNOCK' && this.knock) { this.economy.act(this.knock); return; }
+    if (this.prompt === this.shop.promptWord) { if (this.shop.isOpen) this.shop.close(); else this.shop.open(); return; }
     if (this.mower.pushedBy) { this.letGo(); return; }
-    // Kimberly far enough along stops pushing mowers (Joshua: "push mowers off around 20 weeks")
-    if (s.who === 'kimberly' && this.player.kimberlyWeek >= this.mower.kind.pregnantUntilWeek) {
+    // Kimberly's weeks (GAME_DESIGN.md 3: push mowers until about 20 weeks, riding 20-28, Cloud Nine 28-36, none past 36)
+    if (s.who === 'kimberly' && !kimberlyCanUse(this.mower.kind, this.player.kimberlyWeek)) {
       this.notice(`Kimberly: "Not at ${Math.floor(this.player.kimberlyWeek)} weeks! Mark, your turn 😅"`);
       return;
     }
@@ -140,7 +161,7 @@ export class Game {
   }
 
   private letGo(): void {
-    if (this.mower.pushedBy) this.player.setLoad(this.mower.pushedBy as 'kimberly' | 'mark', null);
+    if (this.mower.pushedBy) this.player.setLoad(this.mower.pushedBy as Who, null);
     this.mower.pushedBy = '';
     this.release();
   }
@@ -148,27 +169,27 @@ export class Game {
   /**
    * THEIR HANDS ON THE HANDLE (Joshua, 2026-11-28: "the hands should grip around the handle and the hands move the
    * mower", both of them): each hand reaches for its grip and closes round it, as GDM's hands hold a rail (GDM main.ts,
-   * the chair's backrest: `gripPose`, `reach` the first time, then `moveReach` as it moves, `hold` the bar). Their palms
-   * come down on the grips from behind and above, the fingers round over the top to the front.
+   * the chair's backrest: `gripPose`, `reach` the first time, then `moveReach` as it moves, `hold` the bar). Each
+   * mower's grips are its own (mowers `grip`); their palms come onto them from above and behind.
    */
-  private grip(who: 'kimberly' | 'mark'): void {
+  private grip(who: Who): void {
     const hands = this.player.bodyOf(who)?.hands;
     if (!hands) return;
-    const root = this.mower.root;
+    const root = this.mower.root, G = this.mower.grip;
     root.updateMatrixWorld(true);
     const first = this.gripping !== who;
     if (first && this.gripping) this.release();
     for (const hand of ['left', 'right'] as Hand[]) {
       if (hands.hasGun(hand)) continue;
-      const x = hand === 'left' ? GRIP.x : -GRIP.x;
-      this.gAt.set(x, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
+      const x = hand === 'left' ? G.x : -G.x;
+      this.gAt.set(x, G.y, G.z).applyMatrix4(root.matrixWorld);
       this.gAxis.set(1, 0, 0).transformDirection(root.matrixWorld);
-      this.gPalm.set(GRIP.palm[0], GRIP.palm[1], GRIP.palm[2]).normalize().transformDirection(root.matrixWorld); // (palm onto it)
-      this.gWrap.crossVectors(this.gPalm, this.gAxis).multiplyScalar(GRIP.wrap);                             // (fingers round)
-      hands.gripPose(hand, this.gAt, this.gAxis, this.gPalm, this.gWrap, GRIP.radius, this.gripPose[hand]);
-      this.gA.set(x - GRIP.half, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
-      this.gB.set(x + GRIP.half, GRIP.y, GRIP.z).applyMatrix4(root.matrixWorld);
-      const shape: GripShape = { kind: 'cylinder', a: [this.gA.x, this.gA.y, this.gA.z], b: [this.gB.x, this.gB.y, this.gB.z], radius: GRIP.radius };
+      this.gPalm.set(G.palm[0], G.palm[1], G.palm[2]).normalize().transformDirection(root.matrixWorld); // (palm onto it)
+      this.gWrap.crossVectors(this.gPalm, this.gAxis).multiplyScalar(G.wrap);                         // (fingers round)
+      hands.gripPose(hand, this.gAt, this.gAxis, this.gPalm, this.gWrap, G.radius, this.gripPose[hand]);
+      this.gA.set(x - G.half, G.y, G.z).applyMatrix4(root.matrixWorld);
+      this.gB.set(x + G.half, G.y, G.z).applyMatrix4(root.matrixWorld);
+      const shape: GripShape = { kind: 'cylinder', a: [this.gA.x, this.gA.y, this.gA.z], b: [this.gB.x, this.gB.y, this.gB.z], radius: G.radius };
       if (first) { hands.reach(hand, this.gripPose[hand], undefined, true); hands.hold(hand, shape); }
       else { hands.moveReach(hand, this.gripPose[hand]); hands.hold(hand, shape, true); }
     }
@@ -177,122 +198,75 @@ export class Game {
 
   /** Their hands let go and come back to their own pose. */
   private release(): void {
-    const hands = this.gripping ? this.player.bodyOf(this.gripping as 'kimberly' | 'mark')?.hands : null;
+    const hands = this.gripping ? this.player.bodyOf(this.gripping as Who)?.hands : null;
     if (hands) for (const hand of ['left', 'right'] as Hand[]) { hands.hold(hand, null); hands.reach(hand, null); }
     this.gripping = '';
   }
 
-  /** Each frame (after the player has moved): the mower follows whoever pushes it and cuts; lawns grow; pay. */
-  update(dt: number, swappedTo: string): void {
-    this.elapsed += dt;
-    blowWind(this.elapsed);
+  /** Each frame (after the player has moved; `camera` in the island's own metres). */
+  update(dt: number, swappedTo: string, camera: THREE.Camera): void {
     const s = this.player.spot();
     // (swapped away from the one pushing: they let go, the mower stays)
     if (this.mower.pushedBy && this.mower.pushedBy !== swappedTo) this.letGo();
     const m = this.mower;
     if (s && m.pushedBy === s.who) {
-      // it rolls HANDLE_REACH in front of them, turned their way
-      const x = s.x + Math.sin(s.yaw) * this.reach, z = s.z + Math.cos(s.yaw) * this.reach;
-      m.place(x, z, s.yaw, this.ground(x, z));
+      // it rolls HANDLE_REACH in front of them, turned their way (a corded one no further than its cord reaches)
+      this.pushAt.x = s.x + Math.sin(s.yaw) * this.reach;
+      this.pushAt.z = s.z + Math.cos(s.yaw) * this.reach;
+      m.clampToCord(this.pushAt);
+      m.place(this.pushAt.x, this.pushAt.z, s.yaw, this.ground(this.pushAt.x, this.pushAt.z));
       this.grip(s.who);
-      for (const y of this.yards) {
-        if (!y.lawn.contains(x, z, 1)) continue;
-        y.lawn.cut(m.lastX, m.lastZ, x, z, m.kind.cutWidth);
-      }
-      m.lastX = x; m.lastZ = z;
+      // its blade cuts what it swept since last frame, on any lawn under it
+      for (const p of this.street.patches) if (p.contains(this.pushAt.x, this.pushAt.z, 1)) p.cut(m.lastX, m.lastZ, this.pushAt.x, this.pushAt.z, m.kind.cutWidth);
+      m.lastX = this.pushAt.x; m.lastZ = this.pushAt.z;
     }
-    // lawns grow; one mown far enough pays
-    let here: Yard | null = null;
-    for (const y of this.yards) {
-      y.lawn.grow(dt);
-      y.lawn.flush();
-      if (!y.paid && y.lawn.cutShare >= PAID_AT) {
-        y.paid = true;
-        this.money += y.price;
-        this.save.paidAt[y.plan.id] = Date.now();
-        this.store();
-        this.showMoney();
-        this.notice(`✅ ${possessive(y.plan.owner)} lawn is done! +$${y.price}`);
-      }
-      // (grown back: due again)
-      if (y.paid && y.lawn.cutShare < 0.05) y.paid = false;
-      if (s && y.lawn.contains(s.x, s.z, 2)) here = y;
-    }
-    // what the yard you stand in needs
-    if (here) {
-      const pct = Math.floor(here.lawn.cutShare * 100);
-      this.yardEl.textContent = here.paid ? `🏡 ${here.plan.owner} · mown ✓ (growing back)` : `🏡 ${here.plan.owner} · ${pct}% mown · pays $${here.price}`;
+    m.tick(dt);
+    // the business: its clock moves on, the lawns grow by it (A grows them), jobs are watched, graded and paid
+    this.economy.update(dt);
+    // the street and its greenery drawn for where the camera is (near in detail, far simple; A grows the grass, so 0)
+    this.hood.update(camera);
+    this.street.update(dt, camera, 0);
+    // the yard banner: whose yard this is, how far it is mown, and whether it is booked
+    const lotId = s ? this.lotAt(s.x, s.z) : null;
+    const v = lotId ? this.economy.jobs.view(lotId) : null;
+    if (lotId && v) {
+      const pct = Math.floor(this.mownShare(lotId) * 100);
+      this.yardEl.textContent = v.isHome
+        ? `🏡 Home · ${pct}% mown`
+        : v.state === 'done' ? `🏡 ${v.owner} · mown ✓`
+          : !v.booked ? `🏡 ${v.owner} · ${pct}% mown · not booked`
+            : `🏡 ${v.owner} · ${pct}% mown · pays $${v.price}`;
       this.yardEl.hidden = false;
     } else this.yardEl.hidden = true;
-    // PUSH when near the handle; LET GO while pushing
+    // the prompt: LET GO while pushing; PUSH MOWER at its handle; SHED at the shed door; KNOCK at a neighbour's door
     let near = false;
     if (s && !m.pushedBy) {
       m.handleSpot(this.hand);
       near = Math.hypot(this.hand.x - s.x, this.hand.z - s.z) < REACH;
     }
-    const label = s && m.pushedBy === s.who ? 'LET GO' : near ? 'PUSH MOWER' : null;
+    const atShed = !!s && !m.pushedBy && this.shop.atShed(s.x, s.z);
+    if (!atShed && this.shop.isOpen) this.shop.close(); // (walking away from the shed closes it)
+    this.knock = s && !m.pushedBy && !near && !atShed ? this.economy.promptAt(s.x, s.z) : null;
+    const label = s && m.pushedBy === s.who ? 'LET GO' : near ? 'PUSH MOWER' : atShed ? this.shop.promptWord : this.knock?.label ?? null;
     if (label !== this.prompt) { this.prompt = label; this.setPrompt(label); }
   }
 
-  private showMoney(): void { this.moneyEl.textContent = `💵 $${this.money.toLocaleString()}`; }
-
-  private load(): void {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) { const s = JSON.parse(raw) as Save; this.save = { money: s.money ?? 0, paidAt: s.paidAt ?? {} }; }
-    } catch { /* (no saved game, or private browsing) */ }
-    this.money = this.save.money;
+  /** The lot whose lawn this spot is on (2 m round it), or null. */
+  private lotAt(x: number, z: number): string | null {
+    for (const [id, patches] of this.street.lawns) for (const p of patches) if (p.contains(x, z, 2)) return id;
+    return null;
   }
 
-  private store(): void {
-    this.save.money = this.money;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch { /* (private browsing) */ }
+  /** A lot's lawns: how much of them is mown (by area). */
+  private mownShare(lotId: string): number {
+    const ps = this.street.lawns.get(lotId) ?? [];
+    let a = 0, cut = 0;
+    for (const p of ps) { a += p.area; cut += p.area * p.cutShare; }
+    return a > 0 ? cut / a : 0;
   }
-}
 
-/**
- * THE FLATTEST GROUND near (x, z) for a w x d lawn: tries spots every 4 m up to 40 m round it, and keeps the one whose
- * corners, edges and middle differ least in height (and stand above the sea). Joshua: "automatically find locations
- * with minimal elevation changes".
- */
-function flattest(ground: (x: number, z: number) => number, x: number, z: number, w: number, d: number): { x: number; z: number } {
-  let best = { x, z }, bestScore = Infinity;
-  for (let dz = -40; dz <= 40; dz += 4) for (let dx = -40; dx <= 40; dx += 4) {
-    const cx = x + dx, cz = z + dz;
-    let lo = Infinity, hi = -Infinity;
-    for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) {
-      const h = ground(cx + (i / 4 - 0.5) * w, cz + (j / 4 - 0.5) * d);
-      lo = Math.min(lo, h); hi = Math.max(hi, h);
-    }
-    if (lo < 1) continue; // (not on the beach or in the water)
-    const score = hi - lo + Math.hypot(dx, dz) * 0.01; // (and, between equals, the nearest)
-    if (score < bestScore) { bestScore = score; best = { x: cx, z: cz }; }
-  }
-  return best;
+  private showMoney(): void { this.moneyEl.textContent = `💵 $${this.economy.wallet.money.toLocaleString()}`; }
 }
-
-/** A sign over a yard: words on a card that always faces the camera. */
-function sign(text: string, x: number, y: number, z: number): THREE.Sprite {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 96;
-  const g = c.getContext('2d')!;
-  g.fillStyle = 'rgba(16, 26, 46, 0.82)';
-  g.beginPath(); g.roundRect(4, 4, 504, 88, 24); g.fill();
-  g.strokeStyle = 'rgba(94, 232, 200, 0.8)'; g.lineWidth = 4; g.stroke();
-  g.fillStyle = '#eaf2ff';
-  g.font = '600 40px system-ui, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 256, 50);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
-  s.scale.set(2.8, 0.525, 1);
-  s.position.set(x, y, z);
-  return s;
-}
-
-/** "The Akanas'", "Mrs. Lee's". */
-function possessive(name: string): string { return name.endsWith('s') ? `${name}'` : `${name}'s`; }
 
 function el(tag: string, cls: string, parent: HTMLElement): HTMLElement {
   const e = document.createElement(tag);

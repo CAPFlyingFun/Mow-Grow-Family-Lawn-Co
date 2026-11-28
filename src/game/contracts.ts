@@ -81,6 +81,8 @@ export interface Lot {
   readonly lawnArea: number;
   /** What a mower must not go through (the house, fences, trees' trunks): circles, world metres. Kept off. */
   readonly obstacles: ReadonlyArray<{ readonly x: number; readonly z: number; readonly r: number }>;
+  /** Where its trees go (E plants them): trunk spot, the mulch ring left in the lawn, the trunk's radius. */
+  readonly trees?: ReadonlyArray<{ readonly x: number; readonly z: number; readonly ring: number; readonly trunk: number }>;
 }
 
 /** The street(s) D builds: its lots, and the group that draws them (houses, driveways, fences). */

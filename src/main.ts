@@ -430,7 +430,7 @@ async function start() {
   hud.topSlot().appendChild(vitalsPanel.element);
   // THE GAME ITSELF (game/game.ts): the neighbours' lawns near the home lot, the reel mower, pay and money
   game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), (label) => hud.setPrompt(label), document.getElementById('ui')!);
-  Object.assign((window as unknown as { mg: object }).mg, { game, player }); // (for testing in the browser's console)
+  Object.assign((window as unknown as { mg: object }).mg, { game, player, economy: game.economy }); // (for testing in the browser's console)
 
   // ---- ⚙ SETTINGS: GDM'S OWN PANEL, FITTED TO THIS GAME (ui/settingsFit.ts), with our own rows in it ----
   const panel = document.querySelector<HTMLElement>('#ui .gd-settings')!;
@@ -441,6 +441,11 @@ async function start() {
   // WORLD (after GDM's rows): the 1 m lidar ground round Wailua on or off (to compare with the island's old ~13.7 m)
   fitted.world.choice('Wailua ground', [['1 m lidar', true], ['Off (old ground)', false]] as const, heights.detailOn, (on) => terrain.setDetail(on));
   fitted.world.note('The 1 m lidar ground round Wailua (a 3.5 km square: the home lot, the beach, the river mouth), or the island\'s old ground (about 14 m) there, to compare. Changes at once.');
+  // THE BUSINESS'S CLOCK (game/core/clock.ts; GAME_DESIGN.md 6): how fast the working day runs
+  const g = game;
+  fitted.world.choice('Game clock', [['⏩ Fast (24-min day)', 'fast'], ['☕ Relaxed (1-hour day)', 'relaxed'], ['🌺 Real Hawaiʻi time', 'real']] as const,
+    g.economy.clock.mode, (m) => g.economy.setClockMode(m));
+  fitted.world.note('How fast the business day runs: lawns grow and fall due by it, a week to need mowing again. Real follows the time in Hawaiʻi. Away from the game, time runs on (up to 8 hours of it). The body (hunger, sleep) keeps its own Game speed, below.');
   // MOW & GROW TESTS: the free camera, places to jump to, its speeds and walking
   fitted.tests.part('MOW & GROW TESTS');
   const toggleFly = () => {
@@ -561,7 +566,7 @@ async function start() {
     player.update(dt, flying ? { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, paceCap: graphics.paceCap }
       : { moveX: controls.moveX, moveY: controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
     hud.setPace(player.paceName, player.paceRing);
-    if (player.ready) game?.update(dt, player.who); // (the mower follows whoever pushes it, and cuts; lawns grow; pay)
+    if (player.ready) game?.update(dt, player.who, camera); // (the mower follows whoever pushes it, and cuts; the business; the street)
     couple.update(dt, elapsed);
     // 4. THE CAMERA, after their bodies have moved and posed this frame (GDM's order: `heroine.update`, then
     //    `rig.update`). First person is fixed to her head: placed before her head had turned, it showed last frame's
