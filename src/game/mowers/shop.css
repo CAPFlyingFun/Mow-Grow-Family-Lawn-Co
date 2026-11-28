@@ -1,0 +1,119 @@
+/* ============================================================================
+   shop.css -- THE SHED'S MOWER SHOP (shop.ts), in GDM's look.
+
+   Copied from GDM's own panel and buttons (vendor/gdm/src/ui/hud.css, GDM commit 94eec0d: `.gd-settings` for the
+   panel, its h2 headings and notes, `.gd-button` and the pill-shaped `.gd-prompt` for the buttons), under our own
+   `mg-shop` names, so the two games' styles never touch (DEVELOPMENT_PLAN.md 3, rule 2). The colours are GDM's HUD
+   colours (--navy, --line, --teal, --gold, set on `.gd-hud`), with the same numbers as fall-backs.
+
+   It sits in the middle at the top, and never runs off a phone held sideways: past that height it scrolls
+   (as `.gd-settings` does). Settings -> Edit controls can move and size it (its `addControls` entry: id `mgShop`).
+   ============================================================================ */
+
+.mg-shop {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top, 0px) + 10px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - var(--safe-left, 0px) - var(--safe-right, 0px) - 24px));
+  max-height: calc(100% - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 20px);
+  padding: 10px 14px 12px;
+  border: 1px solid var(--line, rgba(94, 232, 200, 0.55));
+  border-radius: 12px;
+  background: rgba(4, 6, 13, 0.9);
+  color: var(--text, #eaf2ff);
+  font-size: 13px;
+  box-sizing: border-box;
+  /* (the page itself never scrolls: the panel must say that it may) */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  z-index: 5;
+}
+.gd-hud .mg-shop[hidden] { display: none; }
+/* (while arranging the controls it shows, so it can be placed) */
+.gd-hud.is-editing .mg-shop[hidden] { display: block !important; }
+
+.mg-shop h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.12em; color: var(--gold, #ffd56b); }
+.mg-shop h2.mg-shop-part { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(94, 232, 200, 0.25); }
+.mg-shop-head { display: flex; align-items: center; gap: 10px; }
+.mg-shop-head h2 { margin: 0; flex: 1; }
+.mg-shop-money { font-weight: 700; color: var(--gold, #ffd56b); font-size: 15px; white-space: nowrap; }
+.mg-shop-note { display: block; margin: 6px 0 0; font-size: 11px; line-height: 1.35; color: #ffd6e7; }
+.mg-shop small { font-size: 10px; opacity: 0.6; font-weight: 400; }
+
+/* The buttons: GDM's button (navy, teal edge, bold), pill-shaped as its prompt button */
+.mg-shop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 2px solid var(--line, rgba(94, 232, 200, 0.55));
+  border-radius: 16px;
+  background: var(--navy, rgba(16, 26, 46, 0.72));
+  color: var(--text, #eaf2ff);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mg-shop-btn:active { background: rgba(94, 232, 200, 0.35); border-color: var(--teal, #5ee8c8); }
+.mg-shop-btn:disabled { opacity: 0.4; cursor: default; }
+.mg-shop-btn.is-buy { border-color: rgba(255, 213, 107, 0.85); }
+.mg-shop-btn.is-sell { border-color: rgba(255, 95, 162, 0.75); }
+.mg-shop-close { min-width: 36px; padding: 0; border-radius: 50%; font-size: 15px; }
+
+/* A mower: its name, what it does, and its buttons */
+.mg-shop-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 6px 0;
+  padding: 7px 10px;
+  border: 1px solid rgba(94, 232, 200, 0.22);
+  border-radius: 10px;
+  background: rgba(16, 26, 46, 0.55);
+}
+.mg-shop-card.is-picked { border-color: var(--teal, #5ee8c8); background: rgba(94, 232, 200, 0.1); }
+.mg-shop-card.is-locked, .mg-shop-card.is-short { opacity: 0.45; }
+.mg-shop-card.is-locked .mg-shop-btn, .mg-shop-card.is-short .mg-shop-btn { pointer-events: none; }
+.mg-shop-what { flex: 1 1 220px; min-width: 0; }
+.mg-shop-name { font-weight: 700; }
+.mg-shop-stats { font-size: 11px; opacity: 0.75; }
+.mg-shop-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(94, 232, 200, 0.25);
+  color: var(--teal, #5ee8c8);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  vertical-align: 1px;
+}
+.mg-shop-tag.is-her { background: rgba(255, 95, 162, 0.2); color: #ffb3d1; }
+.mg-shop-price { font-weight: 700; color: var(--gold, #ffd56b); white-space: nowrap; }
+.mg-shop-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* An upgrade track, Hill Climb Racing style: its name, ten pips, the next level's price, UPGRADE */
+.mg-shop-track { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.mg-shop-track-name { flex: 0 0 96px; font-weight: 700; line-height: 1.1; }
+.mg-shop-track-name small { display: block; }
+.mg-shop-pips { flex: 1; display: flex; gap: 3px; min-width: 110px; }
+.mg-shop-pips i {
+  flex: 1;
+  height: 14px;
+  max-width: 22px;
+  border: 1px solid rgba(94, 232, 200, 0.45);
+  border-radius: 3px;
+  background: rgba(16, 26, 46, 0.8);
+}
+.mg-shop-pips i.is-on { border-color: var(--gold, #ffd56b); background: linear-gradient(#ffe7a3, #f0b93a); }
+.mg-shop-track .mg-shop-btn { min-width: 112px; }
