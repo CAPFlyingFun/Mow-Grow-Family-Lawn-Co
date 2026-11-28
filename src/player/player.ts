@@ -242,6 +242,12 @@ export class Player {
     return k ? { who: this.who, x: k.motion.x, z: k.motion.z, yaw: k.turn.base, speed: k.motion.speed } : null;
   }
 
+  /** Where one of them is (played or not), or null before their body is made: the phone's map shows both. */
+  spotOf(who: Who): { who: Who; x: number; z: number; yaw: number } | null {
+    const k = this.kits[who];
+    return k ? { who, x: k.motion.x, z: k.motion.z, yaw: k.turn.base } : null;
+  }
+
   /** One of them's body (for their hands: game/game.ts holds the mower's handle with them). */
   bodyOf(who: Who): FastHeroine | null { return this.kits[who]?.body ?? null; }
 

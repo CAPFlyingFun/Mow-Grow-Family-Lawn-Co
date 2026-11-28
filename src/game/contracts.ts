@@ -186,6 +186,8 @@ export interface RoadNetwork {
   onRoad(x: number, z: number, margin?: number): boolean;
   /** Each frame, for where the camera is. */
   update(camera: THREE.Camera): void;
+  /** The roads as lines, for the phone's map to draw (optional: without it the map asks `onRoad` cell by cell). */
+  readonly lines?: ReadonlyArray<{ readonly name: string; readonly points: readonly XZ[]; readonly halfWidth?: number }>;
 }
 
 // ---------------------------------------------------------------------------------------------- B: things you drive

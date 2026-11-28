@@ -88,7 +88,15 @@ export class Game {
     this.street = plantStreet(this.hood.lots, ground);
     world.add(this.street.group);
     // ---- A: the business (its save, clock, money, customers and jobs), with the lawns handed in ----
-    this.economy = createEconomy({ lots: this.hood.lots, notice, uiRoot: uiHost, cutWidth: () => this.mower?.kind.cutWidth ?? 0.45 });
+    this.economy = createEconomy({
+      lots: this.hood.lots, notice, uiRoot: uiHost, cutWidth: () => this.mower?.kind.cutWidth ?? 0.45,
+      // (the phone's map: D's street until stream C's roads are handed in, and where the two of them are)
+      streets: [this.hood.centreLine],
+      positions: () => (['kimberly', 'mark'] as const).flatMap((who) => {
+        const p = player.spotOf(who);
+        return p ? [{ ...p, playing: player.who === who }] : [];
+      }),
+    });
     for (const lot of this.hood.lots) this.economy.attachLawns(lot.id, this.street.lawns.get(lot.id) ?? []);
     addControls([...ECONOMY_CONTROLS]);
     // ---- B: the shed at home, its shop, and the mower out ----
@@ -150,7 +158,7 @@ export class Game {
   act(): void {
     const s = this.player.spot();
     if (!s) return;
-    if (this.prompt === 'KNOCK' && this.knock) { this.economy.act(this.knock); return; }
+    if (this.knock && this.prompt === this.knock.label) { this.economy.act(this.knock); return; } // (KNOCK or FLYER)
     if (this.prompt === this.shop.promptWord) { if (this.shop.isOpen) this.shop.close(); else this.shop.open(); return; }
     if (this.mower.pushedBy) { this.letGo(); return; }
     // Kimberly's weeks (Joshua, 2026-11-28: any mower until 28 weeks; then powered push mowers and the Cloud Nine to 36, riding preferred from 30)
