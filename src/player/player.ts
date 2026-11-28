@@ -118,6 +118,16 @@ export class Player {
   private readonly eyeAt = new THREE.Vector3();
   /** Where their (hidden) guns are put down: kept, never drawn. */
   private readonly gunsPutAway = new THREE.Group();
+  /**
+   * 🔒 FIRST PERSON CAMERA LOCK (Joshua, 2026-11-28: "as you move the joystick around to move, the head will lead
+   * following with the rest of the body and mower if holding on"). On: pushing the stick turns their HEAD toward that
+   * way (the stick taken from where the view looked as it was pushed), their body and the mower follow it, and the view
+   * goes with their head. Off: GDM's own first person (the view is where they look; the stick moves them across it).
+   * Standing, either way, a drag looks round. The 🔒 button: GDM's AUTO / MANUAL rail button, in first person (main.ts).
+   */
+  cameraLock = true;
+  /** Where the view looked when the stick was pushed (the stick's own "ahead" while it stays pushed), or null. */
+  private lockAhead: number | null = null;
   /** Seconds since the camera was last dragged (BACK_BEHIND_AFTER). */
   private sinceLook = 0;
   /** The stick's way last frame (to tell a turn right round: GDM's `turnedBack`, a pace lost). */
@@ -328,7 +338,10 @@ export class Player {
       if (squatting) { k.squatLeft -= dt; if (k.squatLeft <= 0) { k.squatLeft = 0; k.vitals.relieve(k.squatBowels); } }
       k.pace.step(dt, played && !squatting ? push : 0, k.limits);
       // (the stick relative to the camera: up is away from it; first person, where they look)
-      if (played && !drone && !squatting) k.motion.update(dt, f.moveX, f.moveY, rig.mode === 'first' ? rig.yaw : rig.viewYaw, k.pace.speed);
+      const locked = played && rig.mode === 'first' && this.cameraLock;
+      if (locked) { if (push > 0) this.lockAhead ??= rig.yaw; else this.lockAhead = null; }
+      const ahead = locked && this.lockAhead !== null ? this.lockAhead : rig.mode === 'first' ? rig.yaw : rig.viewYaw;
+      if (played && !drone && !squatting) k.motion.update(dt, f.moveX, f.moveY, ahead, k.pace.speed);
       else k.motion.update(dt, 0, 0, k.turn.base, 0);
       // 2. WINDED: bent over through the pace's winded hold, eased in over WINDED_IN, straightened up after (GDM)
       const left = k.pace.holdLeft, rise = PACE_TUNING.windedRiseSeconds;
@@ -336,10 +349,22 @@ export class Player {
       k.body.setWinded?.(k.windedWeight, k.pace.windedCalm);
       // 3. THEIR TURNING: first person their head looks where the camera looks; otherwise it leads the way they go
       const ti = k.turnInput;
-      ti.view = played ? rig.mode : 'third';
+      // WHERE THEIR HEAD LOOKS (GDM main.ts `turnInput`):
+      //   first person          where the camera looks (their head is the view)
+      //   first person, 🔒 and moving: as third person does (their head leads the way they go; the view follows it)
+      //   third person standing  where the camera looks (GDM, aimed by hand: turn the camera and their head turns to it,
+      //                          their shoulders, belly and legs following past their head's reach: Joshua, 2026-11-28)
+      //   third person moving    nothing (their head leads the way they go: the body a tank, the camera its turret)
+      const moving = k.motion.heading !== null;
+      const lockLead = locked && moving;
+      ti.view = played && !lockLead ? rig.mode : 'third';
       ti.move = k.motion.heading;
-      ti.look = played && rig.mode === 'first' ? rig.yaw : null;
+      ti.look = !played || drone ? null : lockLead ? null : rig.mode === 'first' ? rig.yaw : moving ? null : rig.yaw;
+      // (pushing a mower: their body stays square to it, their head alone turns: GDM's `grip`, as holding a rail)
+      ti.grip = !!k.load;
       k.turn.step(dt, ti as TurnInput);
+      // (🔒: the view goes with their head while the stick turns it)
+      if (lockLead) rig.yaw = k.turn.head;
       if (played && rig.mode === 'first') k.turn.headPitch = rig.pitch;
       const y = this.ground(k.motion.x, k.motion.z);
       k.body.setPosition(k.motion.x, k.motion.z, y);

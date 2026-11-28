@@ -13,8 +13,8 @@
 //   SAVED         the money, and when each yard was last paid, are kept on this phone (SAVE_KEY): a lawn paid a while ago
 //                 comes back as grown as it would be.
 //
-// Its own pieces of screen (in GDM's look, its .gd-button style): the 💵 money (top middle), the yard you stand in and how
-// much of it is mown (under it), and the PUSH / LET GO button (bottom right, left of the view switch).
+// Its own pieces of screen (in GDM's look): the 💵 money (top middle) and the yard you stand in and how much of it is
+// mown (under it). PUSH MOWER / LET GO is GDM's own prompt button (movable in Settings -> Edit controls).
 // ============================================================================
 import * as THREE from 'three';
 import { Lawn, blowWind, REGROW_SECONDS } from './lawn';
@@ -55,7 +55,6 @@ export class Game {
   private save: Save = { money: 0, paidAt: {} };
   private readonly moneyEl: HTMLElement;
   private readonly yardEl: HTMLElement;
-  private readonly actBtn: HTMLButtonElement;
   private readonly hand = { x: 0, z: 0 };
   private elapsed = 0;
   /** How far ahead of the one pushing it the mower rolls (mower.ts HANDLE_REACH). */
@@ -76,6 +75,8 @@ export class Game {
     home: { x: number; z: number },
     private readonly player: Player,
     private readonly notice: (text: string) => void,
+    /** GDM's prompt button (its HUD `setPrompt`): shown with a word, or hidden (null). */
+    private readonly setPrompt: (label: string | null) => void,
     uiHost: HTMLElement,
   ) {
     this.load();
@@ -105,16 +106,17 @@ export class Game {
     layer.className = 'gd-hud mg-play';
     this.moneyEl = el('div', 'mg-money', layer);
     this.yardEl = el('div', 'mg-yard', layer);
-    this.actBtn = el('button', 'gd-button mg-act', layer) as HTMLButtonElement;
-    this.actBtn.hidden = true;
-    this.actBtn.addEventListener('click', () => this.act());
-    addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && !this.actBtn.hidden) this.act(); });
-    uiHost.appendChild(layer);
+    addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && this.prompt !== null) this.act(); });
+    // (under GDM's controls and its Settings panel, which open over it)
+    uiHost.insertBefore(layer, uiHost.firstChild);
     this.showMoney();
   }
 
-  /** PUSH or LET GO (the button, or E). */
-  private act(): void {
+  /** What the prompt says now (null: hidden). */
+  private prompt: string | null = null;
+
+  /** PUSH or LET GO (GDM's prompt button, or E). */
+  act(): void {
     const s = this.player.spot();
     if (!s) return;
     if (this.mower.pushedBy) { this.letGo(); return; }
@@ -219,8 +221,8 @@ export class Game {
       m.handleSpot(this.hand);
       near = Math.hypot(this.hand.x - s.x, this.hand.z - s.z) < REACH;
     }
-    this.actBtn.hidden = !(near || (s && m.pushedBy === s.who));
-    this.actBtn.innerHTML = m.pushedBy ? 'LET<br><small>GO</small>' : 'PUSH<br><small>MOWER</small>';
+    const label = s && m.pushedBy === s.who ? 'LET GO' : near ? 'PUSH MOWER' : null;
+    if (label !== this.prompt) { this.prompt = label; this.setPrompt(label); }
   }
 
   private showMoney(): void { this.moneyEl.textContent = `💵 $${this.money.toLocaleString()}`; }

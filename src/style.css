@@ -28,7 +28,8 @@ button { touch-action: manipulation; }
    (FIRE, the crosshair, the rounds, L / R, holster, reload, auto or manual aim), the 🔦, the 🚽, crouch and prone (to
    come with GDM's ground poses). (GDM's ⚙ Settings is shown: fitted to this game by src/ui/settingsFit.ts.) */
 #ui .gd-fire, #ui .gd-crosshair, #ui .gd-ammo, #ui .gd-hands, #ui .gd-rail-holster, #ui .gd-rail-reload,
-#ui .gd-rail-aim, #ui .gd-rail-light, #ui .gd-bathroom, #ui .gd-stance, #ui .gd-prompt { display: none !important; }
+#ui .gd-rail-light, #ui .gd-bathroom, #ui .gd-stance { display: none !important; }
+/* (GDM's prompt is our PUSH MOWER / LET GO, and its AUTO / MANUAL rail button our 🔒 first-person camera lock: main.ts) */
 /* (Settings -> Edit controls shows a handle only on a control that is on screen, so these get none) */
 
 .hidden { display: none !important; }
@@ -108,7 +109,11 @@ body:not(.flying) .fly-only { display: none !important; }
 .rotate-strip { display: none; position: relative; flex: none; width: 100%; background: #04060d; border-top: 1px solid rgba(94, 232, 200, .35);
   margin-bottom: env(safe-area-inset-bottom, 0px); }
 html.gd-playing .rotate-strip.has-shot { display: block; }
-.rotate-strip img { display: block; width: 100%; height: auto; opacity: .45; }
+.rotate-strip img { display: block; width: 100%; height: auto; opacity: .45;
+  /* (a picture taken while the game itself was upright, as it opens before the phone is turned, is tall: it took most
+     of the cover, the words squeezed off the top, until the phone was turned and back: Joshua, 2026-11-28. A strip at
+     most a quarter of the screen, the picture's middle, whatever its shape.) */
+  max-height: 25vh; object-fit: cover; }
 .rotate-strip-sign { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .rotate-strip-sign i { width: 20px; height: 56%; border-radius: 4px; background: #ffd56b; box-shadow: 0 0 18px rgba(255, 213, 107, .4); }
 .rotate-box { max-width: 300px; }
@@ -146,7 +151,7 @@ html:not(.gd-playing) .rotate-phone { display: none; }
 @media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; transform: rotate(-90deg); } }
 
 /* THE GAME'S OWN PIECES OF SCREEN (game/game.ts), in GDM's look: money and the yard you stand in (top middle), and
-   PUSH / LET GO where GDM's FIRE would be (left of the view switch, where the right thumb rests) */
+   PUSH MOWER / LET GO is GDM's own prompt button */
 .mg-play .mg-money, .mg-play .mg-yard {
   position: absolute; left: 50%; transform: translateX(-50%);
   padding: 6px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--navy);
@@ -154,10 +159,4 @@ html:not(.gd-playing) .rotate-phone { display: none; }
 }
 .mg-play .mg-money { top: calc(var(--safe-top) + 12px); font-size: 17px; color: var(--gold); }
 .mg-play .mg-yard { top: calc(var(--safe-top) + 52px); font-size: 13px; }
-.mg-play .mg-yard[hidden], .mg-play .mg-act[hidden] { display: none; }
-.mg-play .mg-act {
-  position: absolute; pointer-events: auto;
-  right: calc(var(--safe-right) + var(--edge) + 72px); bottom: calc(var(--safe-bottom) + var(--edge) + 18px);
-  width: 84px; height: 84px; flex-direction: column; font-size: 16px; line-height: 1.05; border-color: var(--gold);
-}
-.mg-play .mg-act small { font-size: 9px; font-weight: 600; opacity: 0.8; }
+.mg-play .mg-yard[hidden] { display: none; }

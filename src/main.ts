@@ -365,6 +365,7 @@ async function start() {
     else if ((RELOAD_KEYS as readonly string[]).includes(key)) { hud.showNotice('Reloading…'); window.setTimeout(restartGame, 400); }
     // (bellyUnlocked: the slider's range, the panel's own; the eye and the sensitivities: read every frame, below)
   };
+  let game: Game | null = null;
   const hud = new Hud(document.getElementById('ui')!, controls, {
     debug,
     // ("Show full readout": shown or hidden at once, kept on this phone, as GDM)
@@ -378,6 +379,11 @@ async function start() {
     onBellyStep: (by) => stepBelly(by),
     onGraphicsChange,
     onToggleView: () => { if (flying) setFlying(false); player.toggleView(); applyView(); },
+    // GDM'S PROMPT (its context button: GRAB, LET GO...; movable in Edit controls): PUSH MOWER / LET GO (game/game.ts)
+    onPrompt: () => game?.act(),
+    // GDM'S AUTO / MANUAL rail button, used here in FIRST PERSON as the 🔒 CAMERA LOCK (Joshua, 2026-11-28): locked, the
+    // stick turns their head, their body and the mower follow, and the view follows their head (player/player.ts)
+    onAimMode: () => { player.cameraLock = !player.cameraLock; applyView(); },
     onCameraStyle: () => {
       cameraStyle = CAMERA_STYLES[(CAMERA_STYLES.indexOf(cameraStyle) + 1) % CAMERA_STYLES.length];
       applyView();
@@ -401,10 +407,18 @@ async function start() {
     onGroundColour: () => {},
   });
   /** The view as GDM's `applyView`: the camera style (third person), their head hidden in first, the HUD told. */
+  const lockButton = document.querySelector<HTMLElement>('#ui .gd-rail-aim');
   const applyView = (): void => {
     player.rig.setStyle(cameraStyle);
     hud.setView(player.rig.mode);
     hud.setCameraStyle(CAMERA_STYLE_NAMES[cameraStyle]);
+    // (the 🔒 lock: shown in first person only, saying what it is now)
+    if (lockButton) {
+      lockButton.hidden = player.rig.mode !== 'first';
+      (lockButton.firstChild as HTMLElement).textContent = player.cameraLock ? '🔒 LOCK' : '🔓 FREE';
+      lockButton.classList.toggle('is-auto', player.cameraLock);
+      lockButton.setAttribute('aria-label', 'Camera lock: the view follows their head');
+    }
   };
   applyView();
   // GDM'S VITALS CARD (vitals/vitalsPanel.ts), top left where GDM has it (`topSlot`), for the one played, in the style,
@@ -415,7 +429,7 @@ async function start() {
   vitalsPanel.setUnits(graphics.units);
   hud.topSlot().appendChild(vitalsPanel.element);
   // THE GAME ITSELF (game/game.ts): the neighbours' lawns near the home lot, the reel mower, pay and money
-  const game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), document.getElementById('ui')!);
+  game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), (label) => hud.setPrompt(label), document.getElementById('ui')!);
   Object.assign((window as unknown as { mg: object }).mg, { game, player }); // (for testing in the browser's console)
 
   // ---- ⚙ SETTINGS: GDM'S OWN PANEL, FITTED TO THIS GAME (ui/settingsFit.ts), with our own rows in it ----
@@ -547,7 +561,7 @@ async function start() {
     player.update(dt, flying ? { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, paceCap: graphics.paceCap }
       : { moveX: controls.moveX, moveY: controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
     hud.setPace(player.paceName, player.paceRing);
-    if (player.ready) game.update(dt, player.who); // (the mower follows whoever pushes it, and cuts; lawns grow; pay)
+    if (player.ready) game?.update(dt, player.who); // (the mower follows whoever pushes it, and cuts; lawns grow; pay)
     couple.update(dt, elapsed);
     // 4. THE CAMERA, after their bodies have moved and posed this frame (GDM's order: `heroine.update`, then
     //    `rig.update`). First person is fixed to her head: placed before her head had turned, it showed last frame's
