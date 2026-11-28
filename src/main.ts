@@ -16,10 +16,12 @@ import { FlyCamera } from './camera/flyCamera';
 import { Download } from './core/download';
 import { createOcean } from './world/ocean';
 import { createCouple } from './characters/couple';
+import { gameIsUp, missingOffline, savedLine, startOffline } from './core/offline';
 
 declare const __MG_VERSION__: string;
 declare const __BUILD_ID__: string;
 
+startOffline();
 const readout = document.getElementById('readout')!;
 const app = document.getElementById('app')!;
 
@@ -194,6 +196,7 @@ async function start() {
       loaded = true;
       document.getElementById('loading')!.classList.add('done');
       readout.classList.remove('hidden');
+      gameIsUp();
     }
     if (now - shown > 250) {
       shown = now;
@@ -203,9 +206,13 @@ async function start() {
         `x ${fly.pos.x.toFixed(0)}  z ${fly.pos.z.toFixed(0)}  · ${fly.speed} m/s${fly.walk ? ' · walking' : ''}\n` +
         `ground ${g.toFixed(1)} m · eyes ${(fly.pos.y - g).toFixed(1)} m up · ${heights.layerAt(fly.pos.x, fly.pos.z)}\n` +
         `${(r.triangles / 1e6).toFixed(2)}M triangles · ${r.calls} draws${terrain.waiting ? ` · building ${terrain.waiting}` : ''}\n` +
-        couple.status();
+        couple.status() + (savedLine() ? `\n${savedLine()}` : '');
     }
   });
 }
 
-start().catch((e) => { document.getElementById('loadWhat')!.textContent = `Couldn't load the island: ${e}`; console.error(e); });
+start().catch((e) => {
+  document.getElementById('loadWhat')!.textContent = navigator.onLine ? `Couldn't load the island: ${e}` : '📴 No signal, and the island isn\'t saved on this phone yet. Open the game once with a signal to save it.';
+  missingOffline('the island');
+  console.error(e);
+});

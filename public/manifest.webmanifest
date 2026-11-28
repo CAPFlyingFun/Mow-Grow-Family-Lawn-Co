@@ -1,0 +1,14 @@
+{
+  "name": "Mow & Grow: Family Lawn Co.",
+  "short_name": "Mow & Grow",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#8fc6ee",
+  "theme_color": "#2f7d3b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

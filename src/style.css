@@ -63,3 +63,9 @@ button { touch-action: manipulation; }
 .load-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #5fbf4a, #9be36b);
   transition: width .2s; }
 .load-line { font: 600 12px/1.5 ui-monospace, Menlo, monospace; margin-top: 8px; opacity: .9; }
+
+/* The no-signal note: bottom middle, between the thumbs */
+.offline-note { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
+  max-width: 52vw; text-align: center; color: #fff; background: rgba(150, 70, 20, .9); border-radius: 12px;
+  padding: 7px 11px; font: 600 12px/1.35 system-ui, sans-serif; z-index: 20; pointer-events: none; }
+.offline-note.ok { background: rgba(30, 110, 60, .9); }

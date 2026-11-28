@@ -3,7 +3,8 @@
 A stylized-realistic 3D family lawn-care business sim for desktop and mobile, set on a true-scale Kaua'i
 (the same real island as Galaxy Defenders: Motherlands and Beyond Extinction). The couple's story starts in Wailua.
 
-**Play / test:** https://capflyingfun.github.io/Mow-Grow-Family-Lawn-Co/
+**Play / test:** https://capflyingfun.github.io/Mow-Grow-Family-Lawn-Co/ (Safari: Share -> Add to Home Screen. Open it once
+with a signal and let "💾 saved for offline: all" show in the corner: from then on it plays with no signal at all.)
 
 **Status:** step 1, the island viewer: the real island with 1 m lidar ground round Wailua, a free camera
 (phone: stick + drag to look + ▲▼; computer: WASD, drag, Space/C, wheel for speed), places to jump to,

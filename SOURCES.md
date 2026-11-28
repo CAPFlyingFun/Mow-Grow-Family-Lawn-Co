@@ -14,3 +14,5 @@
 | Kimberly and Mark Smith (`data/characters/`) | Joshua's Character Builder export, 2026-11-27 (with her uploaded fabric picture) | `looks.json`: Kimberly at 0 % belly and 0 % milk at his word |
 | Their baked looks (`public/heroines/kimberly/`, `mark/`) | made by GDM's bake page (`Game/bake.html`, `scripts/bake_heroine.py`) on a local, unpushed copy of GDM with these two looks added, her fabric picture put in the builder's picture store first; `skinHeight.webp` by GDM's `scripts/make_skin_height.py` | re-bake after changing either look |
 
+| App icon (`public/icons/`, `public/favicon.png`; original in `data/art/`) | made by Joshua with Wonder AI, 2026-11-27 | resized only (192 and 180 cropped a little tighter so the faces read at home-screen size) |
+| Offline play (`vite.config.ts` pwa(), `src/core/offline.ts`) | adapted from GDM's `vite.config.ts` pwa() | simpler; adds "save everything" after the first visit, and finds kept files with ignoreVary (see the comment there) |

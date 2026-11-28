@@ -9,6 +9,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Mow & Grow" />
     <title>Mow &amp; Grow: Family Lawn Co.</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="favicon.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   </head>
   <body>
     <div id="app"></div>
@@ -28,6 +31,9 @@
 
     <!-- The top of the screen: the readout (the build, frames per second, where you are) and the buttons (places to
          jump to, speeds, tests). Side by side when the screen is wide; one above the other when it's tall. -->
+    <!-- No signal: a small note (src/core/offline.ts) -->
+    <div id="offlineNote" class="offline-note hidden"></div>
+
     <div class="hud-top">
       <div id="readout" class="readout hidden"></div>
       <div class="buttons">
