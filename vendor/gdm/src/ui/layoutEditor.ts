@@ -31,8 +31,13 @@
 import { isRotated, toGameX, toGameY } from '../core/orientation';
 import { restartGame } from '../core/restart';
 
-/** Where the arrangement is kept on this device. */
-const STORAGE_KEY = 'gdm.hudLayout';
+/**
+ * Where the arrangement is kept on this device. Another game using this HUD keeps its own (Mow & Grow, 2026-11-28:
+ * Joshua, "it's still separate and shouldn't touch each other"): both are on capflyingfun.github.io, where a phone
+ * keeps one store for the whole site, so the page names its own with <meta name="gdm-layout-key" content="...">.
+ * GDM's page names none: 'gdm.hudLayout', as always.
+ */
+const STORAGE_KEY = document.querySelector<HTMLMetaElement>('meta[name="gdm-layout-key"]')?.content || 'gdm.hudLayout';
 /** The smallest and largest a control may be drawn (1 = the game's own size). */
 const MIN_SIZE = 0.5;
 const MAX_SIZE = 2;
