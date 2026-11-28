@@ -3,12 +3,15 @@
 // this file. To run it (from the repo's folder):
 //   npx esbuild src/game/mowers/selftest.ts --bundle --platform=node --outfile=/tmp/mowers-selftest.mjs --format=esm
 //   node /tmp/mowers-selftest.mjs
-// It prints each check and the upgrade price table, and stops at the first one that is wrong.
+// It prints each check and the upgrade price table, and stops at the first one that is wrong. Phase 2's checks (two
+// mowers out, riding, the pickup, the trailer, auto-travel, the crew) are in selftest2.ts and run after these. (If the
+// bundle complains about a .css file, add --loader:.css=empty: the shop's styles are not needed in node.)
 // ============================================================================
 import { MOWER_KINDS, mowerKind, kimberlyCanUse } from './specs';
 import { TRACKS, UPGRADE_LEVELS, mowerStats, noLevels, sellValue, tradeInValue, upgradeCost, upgradesSpent } from './upgrades';
 import { Fleet, SAVE_KEY } from './fleet';
 import { MemorySaveStore, MemoryWallet } from './mocks';
+import { phase2 } from './selftest2';
 
 let checks = 0;
 function check(ok: boolean, what: string): void {
@@ -20,7 +23,7 @@ function check(ok: boolean, what: string): void {
 // ---- the list ----
 check(MOWER_KINDS.length === 13, 'thirteen mowers');
 check(new Set(MOWER_KINDS.map((k) => k.id)).size === 13, 'each id once');
-check(MOWER_KINDS.filter((k) => k.hasModel).map((k) => k.id).join() === 'reel,corded,gasPush,selfPropelled', 'the first four have models');
+check(MOWER_KINDS.every((k) => k.hasModel), 'every mower has a model now (Phase 2)');
 check(mowerKind('nonsense').id === 'reel', 'an unknown id falls back to the reel mower');
 const prices: Record<string, number> = { reel: 0, corded: 500, gasPush: 1000, selfPropelled: 2000, cordless: 3500, wideWalk: 6000, tractor: 10000, zeroTurn: 20000, standOn: 35000, cloudNine: 60000, zeroTurn72: 80000, robot: 25000, batwing: 150000 };
 check(MOWER_KINDS.every((k) => prices[k.id] === k.price), 'prices as approved (GAME_DESIGN.md 7)');
@@ -68,7 +71,7 @@ const save = new MemorySaveStore();
 const fleet = new Fleet(wallet, save);
 check(fleet.all().length === 1 && fleet.out().kind === 'reel', 'a new game: the reel mower, out');
 check(!fleet.sell(fleet.out().uid).ok, "can't sell your only mower");
-check(!fleet.buy('tractor').ok, "riding mowers can't be bought yet");
+check(!fleet.buy('tractor').ok && wallet.money === 1200, "the $10,000 tractor: not with $1,200");
 check(fleet.buy('gasPush').ok && wallet.money === 200, 'bought the gas push mower: $200 left');
 const g = fleet.all().find((m) => m.kind === 'gasPush')!;
 check(fleet.upgrade(g.uid, 'engine').ok && wallet.money === 150, 'engine level 1: $50');
@@ -90,4 +93,5 @@ const f3 = new Fleet(new MemoryWallet(0), new MemorySaveStore({ [SAVE_KEY]: { v:
 check(f3.all().length === 1 && f3.out().kind === 'reel', 'a save with nothing usable: a new game');
 check(TRACKS.length === 5, 'five tracks');
 
+phase2(check);
 console.log(`\nAll ${checks} checks passed.`);

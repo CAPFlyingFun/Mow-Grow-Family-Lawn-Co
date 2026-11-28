@@ -1,0 +1,28 @@
+/* ============================================================================
+   driveUi.css -- THE DRIVE BADGE (driveUi.ts), in GDM's look.
+
+   Copied from GDM's own styles (vendor/gdm/src/ui/hud.css, GDM commit 94eec0d) under our own names, as economy.css
+   does: the chip is the money chip's look (navy glass, teal line), its buttons GDM's pill-shaped prompt button. The
+   colours are GDM's own variables (--navy, --line, --teal, --gold, --text), set by `.gd-hud` on everything in it.
+   Where it starts: top left, under the safe area (Settings -> Edit controls moves and sizes it: its id `mgDrive`).
+   ============================================================================ */
+
+.gd-hud .mg-drive {
+  position: absolute; top: calc(var(--safe-top) + 64px); left: calc(var(--safe-left) + 12px);
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--navy);
+  color: var(--text); font-size: 13px; font-weight: 700; white-space: nowrap;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.gd-hud .mg-drive[hidden] { display: none; }
+.gd-hud.is-editing .mg-drive[hidden] { display: flex !important; }
+.gd-hud .mg-drive-speed { font-size: 18px; color: var(--gold); min-width: 58px; text-align: right; }
+.gd-hud .mg-drive-speed small { font-size: 10px; color: var(--text); opacity: 0.7; margin-left: 2px; }
+.gd-hud .mg-drive-note { font-size: 11px; font-weight: 400; opacity: 0.85; }
+.gd-hud .mg-drive-btn {
+  min-height: 30px; padding: 0 11px; border: 2px solid var(--line); border-radius: 15px;
+  background: var(--navy); color: var(--text); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  touch-action: manipulation; cursor: pointer;
+}
+.gd-hud .mg-drive-btn:active { background: rgba(94, 232, 200, 0.35); border-color: var(--teal); }
+.gd-hud .mg-drive-btn:disabled { opacity: 0.4; }

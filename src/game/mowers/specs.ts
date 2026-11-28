@@ -36,7 +36,7 @@ export interface MowerKind extends MowerKindSpec {
   readonly power: MowerPower;
   /** One line about it in the shop. */
   readonly blurb: string;
-  /** It can be bought now: its 3D model exists (Phase 1: the first four push mowers; riding ones come in Phase 2). */
+  /** It can be bought now: its 3D model exists (Phase 1: the first four push mowers; Phase 2, 2026-11-28: all of them). */
   readonly hasModel: boolean;
   /** A late-game mower (GAME_DESIGN.md 7): shown last in the shop. */
   readonly lateGame: boolean;
@@ -85,52 +85,52 @@ export const MOWER_KINDS: readonly MowerKind[] = [
   {
     id: 'cordless', name: 'Cordless', price: 3500, style: 'selfPropelled', power: 'battery',
     cutWidth: 0.53, topPace: 2.8, topSpeed: 1.5, effort: 1.05, pregnantFromWeek: 0, pregnantUntilWeek: FIELD_WORK_STOPS_WEEK,
-    blurb: 'Battery, self-propelled, quiet. No cord, no fuel.', hasModel: false, lateGame: false,
+    blurb: 'Battery, self-propelled, quiet. No cord, no fuel.', hasModel: true, lateGame: false,
   },
   {
     // (a 36" commercial hydro walk-behind: the pros' mower before they ride)
     id: 'wideWalk', name: 'Wide commercial walk-behind', price: 6000, style: 'selfPropelled', power: 'gas',
     cutWidth: 0.91, topPace: 3, topSpeed: 2, effort: 1.15, pregnantFromWeek: 0, pregnantUntilWeek: FIELD_WORK_STOPS_WEEK,
-    blurb: 'A 36" deck that drives itself. Built for big lawns.', hasModel: false, lateGame: false,
+    blurb: 'A 36" deck that drives itself. Built for big lawns.', hasModel: true, lateGame: false,
   },
   {
     id: 'tractor', name: 'Lawn tractor', price: 10000, style: 'riding', power: 'gas',
     cutWidth: 1.07, topPace: 1, topSpeed: 2.5, effort: 0.6, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
-    blurb: 'The first one you sit on. A 42" deck.', hasModel: false, lateGame: false,
+    blurb: 'The first one you sit on. A 42" deck.', hasModel: true, lateGame: false,
   },
   {
     id: 'zeroTurn', name: 'Zero-turn', price: 20000, style: 'riding', power: 'gas',
     cutWidth: 1.32, topPace: 1, topSpeed: 4.5, effort: 0.65, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
-    blurb: 'Turns on the spot. A 52" deck, 10 mph.', hasModel: false, lateGame: false,
+    blurb: 'Turns on the spot. A 52" deck, 10 mph.', hasModel: true, lateGame: false,
   },
   {
     // (standing on a platform: the pros' favourite; counted with the riding mowers for her weeks: ask Joshua)
     id: 'standOn', name: 'Stand-on', price: 35000, style: 'standOn', power: 'gas',
     cutWidth: 1.37, topPace: 1, topSpeed: 4.5, effort: 0.8, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
-    blurb: 'Ride it standing. A 54" deck, quick on and off.', hasModel: false, lateGame: false,
+    blurb: 'Ride it standing. A 54" deck, quick on and off.', hasModel: true, lateGame: false,
   },
   {
     // (Joshua's air-conditioned cab mower: the one Kimberly can still ride late on, GAME_DESIGN.md 3)
     id: 'cloudNine', name: 'Cloud Nine (AC cab)', price: 60000, style: 'riding', power: 'gas',
     cutWidth: 1.52, topPace: 1, topSpeed: 4, effort: 0.5, pregnantFromWeek: RIDING_UNTIL_WEEK, pregnantUntilWeek: FIELD_WORK_STOPS_WEEK,
-    blurb: 'A cool, quiet cab. Kimberly can ride it to 36 weeks.', hasModel: false, lateGame: false,
+    blurb: 'A cool, quiet cab. Kimberly can ride it to 36 weeks.', hasModel: true, lateGame: false,
   },
   {
     id: 'zeroTurn72', name: '72" zero-turn', price: 80000, style: 'riding', power: 'gas',
     cutWidth: 1.83, topPace: 1, topSpeed: 5, effort: 0.65, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
-    blurb: 'The biggest zero-turn. Parks and fields.', hasModel: false, lateGame: true,
+    blurb: 'The biggest zero-turn. Parks and fields.', hasModel: true, lateGame: true,
   },
   {
     // (mows by itself: not field work, so her weeks don't stop it; `pregnantUntilWeek` past full term)
     id: 'robot', name: 'Robot mower', price: 25000, style: 'robot', power: 'battery',
     cutWidth: 0.55, topPace: 1, topSpeed: 0.8, effort: 0, pregnantFromWeek: 0, pregnantUntilWeek: 99,
-    blurb: 'Mows by itself while you do other jobs.', hasModel: false, lateGame: true,
+    blurb: 'Mows by itself while you do other jobs.', hasModel: true, lateGame: true,
   },
   {
     // (a tractor towing three folding decks, 15 feet across: sports fields, the airport's verges)
     id: 'batwing', name: 'Batwing tractor', price: 150000, style: 'tractor', power: 'gas',
     cutWidth: 4.6, topPace: 1, topSpeed: 5, effort: 0.55, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
-    blurb: 'Three folding decks, 15 feet wide. Whole fields.', hasModel: false, lateGame: true,
+    blurb: 'Three folding decks, 15 feet wide. Whole fields.', hasModel: true, lateGame: true,
   },
 ];
 

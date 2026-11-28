@@ -1,0 +1,91 @@
+--- a/src/player/player.ts
++++ b/src/player/player.ts
+@@ -63,6 +63,8 @@
+ const TRAINING: Training = { fitness: 0.2, endurance: 0, recovery: 0, strength: 0 };
+ /** Sound: the whole game's volume, and their breathing's (GDM SOUND_START: 80 and 70; Settings -> SOUND). */
+ const MASTER_VOLUME = 0.8, BREATH_VOLUME = 0.7;
++/** Riding is as much work as walking this fast (m/s) times the machine's effort (Phase 2: a starting point to tune). */
++const RIDE_WORK = 1.3;
+ /** The sea's surface (world/ocean.ts WATER_Y): the water over the ground under them wets them. */
+ const SEA_Y = -0.4;
+ /**
+@@ -99,6 +101,10 @@
+   breath: BreathSound | null;
+   /** WHAT THEY ARE PUSHING (a mower: game/mower.ts), or null: it caps their pace and makes the work harder. */
+   load: { topPace: number; effort: number } | null;
++  /** RIDING (Phase 2: stream B's rider.ts): held here each frame (their feet on what they ride; its yaw), or null. */
++  held: { x: number; y: number; z: number; yaw: number } | null;
++  /** How hard riding it is on them (a mower's effort: sitting on one is lighter than walking). */
++  heldEffort: number;
+   /** What they are eating or drinking now (Settings -> FOOD & DRINK, GDM main.ts `eating`): millilitres still to go
+    *  in, over the seconds left. */
+   eating: { food: number; water: number; seconds: number };
+@@ -167,7 +173,7 @@
+     this.train(vitals);
+     this.kits[who] = {
+       body, pace: new Pace(), motion, turn, turnInput: { view: 'third', look: null, move: null, hold: null, grip: false },
+-      vitals, limits: NO_LIMITS, windedWeight: 0, wetFor: Infinity, breath: null, load: null, eating: { food: 0, water: 0, seconds: 0 },
++      vitals, limits: NO_LIMITS, windedWeight: 0, wetFor: Infinity, breath: null, load: null, held: null, heldEffort: 0, eating: { food: 0, water: 0, seconds: 0 },
+       squatLeft: 0, squatBowels: false,
+     };
+     if (who === this.who) this.rig.faceAtOnce(yaw);
+@@ -245,6 +251,25 @@
+     if (k) k.load = load;
+   }
+ 
++  /**
++   * RIDING (Phase 2, stream B: src/game/mowers/rider.ts): hold one of them at `pose` (their feet on what they ride, world,
++   * y their floor there; its yaw) at once and every frame until let go; null: they walk again from where they were last
++   * held. While held the stick does not move them (main.ts gives it to what they drive), their body faces the machine's
++   * way, and riding works their body as `effort` says (a mower's: under 1, sitting is lighter than walking).
++   */
++  hold(who: Who, pose: { x: number; y: number; z: number; yaw: number } | null, effort = 0.6): void {
++    const k = this.kits[who];
++    if (!k) return;
++    k.held = pose ? { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw } : null;
++    k.heldEffort = effort;
++    if (!pose) return;
++    // (at once, too: game.update runs after player.update, before their bodies are drawn, so there is no frame's lag)
++    k.motion.x = pose.x; k.motion.z = pose.z;
++    k.turn.reset(pose.yaw);
++    k.body.setPosition(pose.x, pose.z, pose.y);
++    k.body.setYaw(pose.yaw);
++  }
++
+   /** Kimberly's week now (0 not pregnant), for what she may still do (game/mower.ts `pregnantUntilWeek`). */
+   get kimberlyWeek(): number { return this.kits.kimberly?.vitals.weeksPregnant ?? 0; }
+ 
+@@ -341,7 +366,7 @@
+       const locked = played && rig.mode === 'first' && this.cameraLock;
+       if (locked) { if (push > 0) this.lockAhead ??= rig.yaw; else this.lockAhead = null; }
+       const ahead = locked && this.lockAhead !== null ? this.lockAhead : rig.mode === 'first' ? rig.yaw : rig.viewYaw;
+-      if (played && !drone && !squatting) k.motion.update(dt, f.moveX, f.moveY, ahead, k.pace.speed);
++      if (played && !drone && !squatting && !k.held) k.motion.update(dt, f.moveX, f.moveY, ahead, k.pace.speed);
+       else k.motion.update(dt, 0, 0, k.turn.base, 0);
+       // 2. WINDED: bent over through the pace's winded hold, eased in over WINDED_IN, straightened up after (GDM)
+       const left = k.pace.holdLeft, rise = PACE_TUNING.windedRiseSeconds;
+@@ -363,10 +388,12 @@
+       // (pushing a mower: their body stays square to it, their head alone turns: GDM's `grip`, as holding a rail)
+       ti.grip = !!k.load;
+       k.turn.step(dt, ti as TurnInput);
++      if (k.held) k.turn.reset(k.held.yaw); // (riding: facing the way the machine faces)
+       // (🔒: the view goes with their head while the stick turns it)
+       if (lockLead) rig.yaw = k.turn.head;
+       if (played && rig.mode === 'first') k.turn.headPitch = rig.pitch;
+-      const y = this.ground(k.motion.x, k.motion.z);
++      if (k.held) { k.motion.x = k.held.x; k.motion.z = k.held.z; }
++      const y = k.held ? k.held.y : this.ground(k.motion.x, k.motion.z);
+       k.body.setPosition(k.motion.x, k.motion.z, y);
+       k.body.setYaw(k.body.setFacing || !(played && rig.mode === 'first') ? k.turn.base : k.turn.head);
+       k.body.setWalk(k.motion.speed);
+@@ -376,7 +403,9 @@
+       k.wetFor = waterDepth > 0.02 ? 0 : k.wetFor + dt;
+       const wet = k.wetFor <= WET_HOLD ? 1 : Math.max(0, 1 - (k.wetFor - WET_HOLD) / WET_DRY);
+       // (their work: pushing a mower takes more out of them than walking does, as if they went that much faster)
+-      k.vitals.step(dt, { speed: k.motion.speed * (k.load ? k.load.effort : 1), firing: false, ground: { x: k.motion.x, z: k.motion.z, y }, waterDepth, wet });
++      // (riding: as hard as a slow walk times the machine's effort)
++      const work = k.held ? RIDE_WORK * k.heldEffort : k.motion.speed * (k.load ? k.load.effort : 1);
++      k.vitals.step(dt, { speed: work, firing: false, ground: { x: k.motion.x, z: k.motion.z, y }, waterDepth, wet });
+       // (what they are eating or drinking goes in a little each frame, evenly over its seconds: GDM main.ts)
+       const e = k.eating;
+       if (e.seconds > 0) {
