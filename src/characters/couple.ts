@@ -23,6 +23,8 @@ import { KIMBERLY, KIMBERLY_START_BELLY, MARK, milkForBelly, registerSmiths } fr
 export type CoupleStage = 'kimberly' | 'live' | 'mark';
 
 export interface CoupleOptions {
+  /** What their bodies are put in (main.ts's shifted world: the floating origin); the scene if not given. */
+  holder?: THREE.Object3D;
   /** A pause between one big load and the next (ms). GDM found a gap like this kinder to the phone's memory. */
   gapMs?: number;
   /** Each load as it starts (done = false) and as it finishes (done = true). */
@@ -41,6 +43,12 @@ export interface Couple {
   /** Kimberly's belly, % (her milk follows it) */
   setBelly(percent: number): void;
   readonly belly: number;
+  /**
+   * PREGNANCY ON OR OFF (Joshua, 2026-11-28: off by default; the belly buttons go "not pregnant" -> + -> "0 %, pregnant"
+   * -> + -> 1 % ...). On her body and live body (GDM's `setPregnant`: the baby, kicks); off, her belly is her shape only.
+   */
+  setPregnant(on: boolean): void;
+  readonly pregnant: boolean;
   /** where they stand (the middle of their circle) */
   readonly spot: THREE.Vector3;
   /** Their bodies (null until made), for the player controller (player/player.ts). */
@@ -66,7 +74,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   let her: FastHeroine | null = null, him: FastHeroine | null = null;
   let live: (LiveBody & { builderRoom?: BuilderRoom }) | null = null;
   let herStage = 'waiting', himStage = 'waiting', liveStage = 'waiting';
-  let walking = false, angle = 0, belly = KIMBERLY_START_BELLY;
+  let walking = false, angle = 0, belly = KIMBERLY_START_BELLY, pregnant = false;
   const gear: THREE.Object3D[] = [];
   const hideGear = (root: THREE.Object3D) => root.traverse((o) => { if (GEAR_NAMES.has(o.name)) gear.push(o); });
 
@@ -98,7 +106,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       her.setGround?.(ground);
       place(her, -1);
       hideGear(her.root);
-      scene.add(her.root);
+      (options.holder ?? scene).add(her.root);
       herStage = 'ready';
     } catch (e) { herStage = `error: ${e}`; console.error(e); }
     stage('kimberly', true);
@@ -113,6 +121,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
         her.setLiveAwake(true);
         setMilk();
         if (belly !== KIMBERLY_START_BELLY) her.setBelly(belly);
+        her.setPregnant?.(pregnant);
         liveStage = 'running';
       } catch (e) { liveStage = `error: ${e}`; console.error(e); }
     }
@@ -126,7 +135,7 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       him.setGround?.(ground);
       place(him, 1);
       hideGear(him.root);
-      scene.add(him.root);
+      (options.holder ?? scene).add(him.root);
       himStage = 'ready';
     } catch (e) { himStage = `error: ${e}`; console.error(e); }
     stage('mark', true);
@@ -142,9 +151,11 @@ export function createCouple(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       return { x: spot.x - Math.cos(face) * side * 0.7, z: spot.z + Math.sin(face) * side * 0.7, yaw: face };
     },
     get belly() { return belly; },
+    get pregnant() { return pregnant; },
+    setPregnant(on) { pregnant = on; her?.setPregnant?.(on); },
     status() {
       const l = her?.liveInfo();
-      return `Kimberly: ${herStage} · belly ${belly}% · milk ${milkForBelly(belly)}%` +
+      return `Kimberly: ${herStage} · ${pregnant ? 'pregnant' : 'not pregnant'} · belly ${belly}% · milk ${milkForBelly(belly)}%` +
         `${l ? ` · live body ${l.stepMs.toFixed(1)} ms, kicks ${l.kicks}` : ` · live: ${liveStage}`}\nMark: ${himStage}`;
     },
     setWalking(on) {

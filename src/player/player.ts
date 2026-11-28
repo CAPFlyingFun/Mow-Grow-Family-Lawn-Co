@@ -31,10 +31,9 @@ import { CameraRig } from '../../vendor/gdm/src/camera/cameraRig';
 import { HeroineVitals, lungsOfSave, type VitalsReading } from '../../vendor/gdm/src/vitals/heroineVitals';
 import { Sound } from '../../vendor/gdm/src/audio/sound';
 import { BreathSound } from '../../vendor/gdm/src/audio/breathSound';
-import { PregnancyPlan } from '../../vendor/gdm/src/heroine/pregnancyPlan';
+import { PregnancyPlan, weekText } from '../../vendor/gdm/src/heroine/pregnancyPlan';
 import type { GroundPoint } from '../../vendor/gdm/src/world/collision';
 import type { FastHeroine } from '../../vendor/gdm/src/heroine/fast/fastHeroine';
-import type { Frame } from '../input/input';
 import { SMITH_LOOKS } from '../characters/smiths';
 
 declare const __MG_VERSION__: string;
@@ -70,6 +69,15 @@ const SEA_Y = -0.4;
 const AGE: Record<Who, number> = { kimberly: 28, mark: 32 };
 const VOICE: Partial<Record<Who, string>> = { kimberly: 'female' };
 
+/** What the player did this frame (GDM's Controls, read in main.ts): the MOVE stick or keys, the look, the zoom. */
+export interface PlayInput {
+  moveX: number; moveY: number;
+  lookX: number; lookY: number;
+  zoom: number;
+  /** The TOP PACE picked over the MOVE stick (1 walk .. 4 sprint): the stick builds up to it and no further. */
+  paceCap: number;
+}
+
 /** One character's own movement and body: kept through a swap. */
 interface Kit {
   readonly body: FastHeroine;
@@ -96,6 +104,9 @@ export class Player {
   /** Kimberly's pregnancy chart (her look's): her belly % -> her week, for her vitals. */
   private readonly plan = new PregnancyPlan((SMITH_LOOKS.kimberly.body as { pregnancy?: unknown }).pregnancy);
   private readonly eyeAt = new THREE.Vector3();
+  /** The stick's way last frame (to tell a turn right round: GDM's `turnedBack`, a pace lost). */
+  private lastMoveX = 0;
+  private lastMoveY = 0;
   /** Game hours that pass each real second (hunger, thirst, sleepiness...): GDM's own pace until our clock sets it. */
   gameHoursPerSecond = 6 / 3600;
 
@@ -148,8 +159,18 @@ export class Player {
     this.kits[this.who]?.body.setFirstPerson(this.rig.mode === 'first');
   }
 
+  /** The ring the thumb is in now (GDM's HUD `setPace` lights it). */
+  get paceRing(): number { return this.kits[this.who]?.pace.ring ?? 0; }
+  /** The one played is winded (out of stamina, bent over): the MOVE stick's lock lets go (GDM). */
+  get winded(): boolean { return (this.kits[this.who]?.pace.holdLeft ?? 0) > 0; }
+
   /** The pace's name now ('' standing; 'Winded' while bent over), for the readout. */
   get paceName(): string { return this.kits[this.who]?.pace.name ?? ''; }
+
+  /** Kimberly's belly as words: "not pregnant", or the percent and the week it stands for (GDM's `bellyText`). */
+  bellyText(belly: number, pregnant: boolean): string {
+    return pregnant ? `${belly}% · ${weekText(this.plan.weekFor(belly))}` : 'Not pregnant';
+  }
 
   /** What the vitals panel shows (GDM's VitalsPanel.show): the played one's reading, speed, her week, winded. */
   panel(): { reading: VitalsReading; speed: number; week: number | null; winded: boolean } | null {
@@ -160,24 +181,38 @@ export class Player {
   }
 
   /** Each frame: move the played one by the stick, keep the other standing, step both bodies' vitals, place the camera. */
-  update(dt: number, f: Frame, kimberlyBelly: number): void {
+  update(dt: number, f: PlayInput, kimberlyBelly: number, pregnant: boolean): void {
     const rig = this.rig;
     rig.applyLook(f.lookX, f.lookY);
     if (rig.mode === 'third' && f.zoom) rig.applyZoom(f.zoom);
+    // THE DRONE CAMERA (a camera style: CAM on the right): the stick flies the camera and they stand (GDM)
+    const drone = rig.mode === 'third' && rig.style === 'drone';
+    rig.droneStick.x = drone ? f.moveX : 0;
+    rig.droneStick.y = drone ? f.moveY : 0;
+    const push = drone ? 0 : Math.min(1, Math.hypot(f.moveX, f.moveY));
+    // (turning right round, the stick pointing more than about 120 degrees from where it pointed: a pace lost: GDM)
+    let turnedBack = false;
+    if (push > PACE_TUNING.ringsFrom[0]) {
+      const x = f.moveX / push, y = f.moveY / push;
+      turnedBack = x * this.lastMoveX + y * this.lastMoveY < -0.5;
+      this.lastMoveX = x; this.lastMoveY = y;
+    }
     for (const who of ['kimberly', 'mark'] as const) {
       const k = this.kits[who];
       if (!k) continue;
       const played = who === this.who;
-      // HER PREGNANCY, to her pace and her vitals (her belly's week off her own chart; none at 0 %)
+      // HER PREGNANCY, to her pace and her vitals, only while it is on (GDM: "not pregnant: her belly is only her
+      // shape, and does not slow her"). How far along: 0 at her START, 1 at her BIGGEST (her own chart: GDM's arc).
       if (who === 'kimberly') {
-        k.pace.carrying = Math.min(1, Math.max(0, kimberlyBelly / this.plan.biggest));
-        k.vitals.setWeeks(kimberlyBelly > 0 ? this.plan.weekFor(kimberlyBelly) : 0); // (does nothing if unchanged)
+        k.pace.carrying = pregnant ? Math.min(1, Math.max(0, (kimberlyBelly - this.plan.start) / Math.max(1, this.plan.biggest - this.plan.start))) : 0;
+        k.vitals.setWeeks(pregnant ? this.plan.weekFor(kimberlyBelly) : 0); // (does nothing if unchanged)
       }
-      // 1. THEIR PACE (from what their body allowed last frame: GDM's order), then where it takes them
-      const push = played ? Math.min(1, Math.hypot(f.stickX, f.stickY)) : 0;
-      k.pace.step(dt, push, k.limits);
+      // 1. THEIR PACE (from what their body allowed last frame: GDM's order), up to the TOP PACE, then where it takes them
+      k.pace.ceiling = f.paceCap;
+      if (played && turnedBack) k.pace.turnedBack();
+      k.pace.step(dt, played ? push : 0, k.limits);
       // (the stick relative to the camera: up is away from it; first person, where they look)
-      if (played) k.motion.update(dt, f.stickX, f.stickY, rig.mode === 'first' ? rig.yaw : rig.viewYaw, k.pace.speed);
+      if (played && !drone) k.motion.update(dt, f.moveX, f.moveY, rig.mode === 'first' ? rig.yaw : rig.viewYaw, k.pace.speed);
       else k.motion.update(dt, 0, 0, k.turn.base, 0);
       // 2. WINDED: bent over through the pace's winded hold, eased in over WINDED_IN, straightened up after (GDM)
       const left = k.pace.holdLeft, rise = PACE_TUNING.windedRiseSeconds;

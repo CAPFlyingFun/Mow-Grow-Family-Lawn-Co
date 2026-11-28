@@ -9,44 +9,36 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fc6ee; tou
 button { touch-action: manipulation; }
 #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
-.hud-top { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
-  right: calc(8px + env(safe-area-inset-right)); display: flex; gap: 8px; align-items: flex-start;
-  justify-content: space-between; pointer-events: none; }
-.hud-top > * { pointer-events: auto; }
-.readout { color: #fff; background: rgba(20, 28, 36, .78); border-radius: 10px; padding: 6px 9px;
-  font: 600 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; pointer-events: none;
-  flex: 0 1 auto; min-width: 0; max-width: 46%; }
-.readout b { font-size: 16px; }
-.buttons { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; flex: 0 1 auto; }
+/* GDM's controls layer (vendor/gdm/src/ui/hud.css styles what is in it): over the game, letting touches through; the
+   four --safe-* numbers are the space the phone keeps for its notch, rounded corners and home bar (as GDM's #stage) */
+#ui { position: fixed; inset: 0; pointer-events: none; z-index: 2;
+  --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px);
+  --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+/* WHAT OF GDM'S CONTROLS MOW & GROW HAS NO USE FOR YET (each hidden here, never changed in GDM's files): the guns
+   (FIRE, the crosshair, the rounds, L / R, holster, reload, auto or manual aim), the 🔦, the 🚽, crouch and prone (to
+   come with GDM's ground poses), and the ⚙ Settings (GDM's own: its map, dome and outfits; ours will come) */
+#ui .gd-fire, #ui .gd-crosshair, #ui .gd-ammo, #ui .gd-hands, #ui .gd-rail-holster, #ui .gd-rail-reload,
+#ui .gd-rail-aim, #ui .gd-rail-light, #ui .gd-bathroom, #ui .gd-stance, #ui .gd-gear, #ui .gd-settings { display: none !important; }
+/* (with the gear hidden, 🔄 takes its corner) */
+#ui .gd-swap { right: calc(var(--safe-right) + 12px); }
+
+/* OUR TESTS: top right, under 🔄 */
+.tests { position: fixed; z-index: 3; right: calc(12px + env(safe-area-inset-right)); top: calc(64px + env(safe-area-inset-top));
+  display: flex; flex-direction: column; gap: 5px; align-items: flex-end; max-width: 60vw; }
 .row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
-
-/* TALL (a phone upright): the readout across the top, the buttons in rows under it, nothing on top of anything */
-@media (orientation: portrait) {
-  .hud-top { flex-direction: column; align-items: stretch; gap: 6px; }
-  .readout { max-width: none; font-size: 10px; }
-  .readout b { font-size: 14px; }
-  .buttons { align-items: stretch; }
-  .row { justify-content: flex-start; }
-  .chip { padding: 6px 8px; font-size: 11.5px; min-height: 30px; }
-}
-.chip { font: 600 12px system-ui, sans-serif; color: #fff; background: rgba(20, 28, 36, .78); border: 0;
-  border-radius: 9px; padding: 7px 9px; min-height: 32px; }
+.chip { font: 600 12px system-ui, sans-serif; color: #fff; background: rgba(16, 26, 46, .72); border: 0;
+  border-radius: 9px; padding: 6px 9px; min-height: 30px; }
 .chip.on { background: #2f7fd0; }
+.chip-text { display: inline-flex; align-items: center; }
+@media (orientation: portrait) { .chip { padding: 5px 7px; font-size: 11px; min-height: 28px; } }
 
-.stick { position: fixed; left: calc(22px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom));
-  width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 255, 255, .16);
-  border: 2px solid rgba(255, 255, 255, .45); }
-.knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
-  border-radius: 50%; background: rgba(255, 255, 255, .75); }
-
-.updown { position: fixed; right: calc(22px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom));
+/* the free camera's ▲ ▼: bottom right, left of GDM's view switch */
+.updown { position: fixed; z-index: 3; right: calc(96px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 10px; }
-.round { width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .45);
-  background: rgba(20, 28, 36, .6); color: #fff; font-size: 20px; }
+.round { width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(94, 232, 200, .55);
+  background: rgba(16, 26, 46, .72); color: #fff; font-size: 20px; }
 .round.held { background: #2f7fd0; }
-
-/* A computer has a keyboard and mouse: the touch controls hide */
-@media (hover: hover) and (pointer: fine) { .stick, .updown { display: none; } }
+@media (hover: hover) and (pointer: fine) { .updown { display: none; } }
 
 .hidden { display: none !important; }
 
@@ -73,8 +65,6 @@ button { touch-action: manipulation; }
 
 /* the free camera's own buttons show only while it is on (body.flying: main.ts) */
 body:not(.flying) .fly-only { display: none !important; }
-/* the readout and the vitals panel, stacked on the left */
-.hud-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
 /* the loading card's ticking clock and its Try again button (shown when nothing has arrived for a while) */
 .load-clock { opacity: .6; }
 .load-retry { margin-top: 10px; }

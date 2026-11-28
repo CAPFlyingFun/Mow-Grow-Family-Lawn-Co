@@ -1,0 +1,556 @@
+/* ============================================================================
+   hud.css -- the look of the on-screen controls.
+
+   Layout rule (Joshua's): the BOTTOM CORNERS belong to the player's controls
+   (move on the left, view and fire on the right). Everything else (settings,
+   her vitals card, the debug readout) sits along the top.
+
+   --safe-left / right / top / bottom (set on #stage in index.html) are the space an iPhone keeps for its notch, rounded
+   corners and home bar; adding it to every edge keeps the controls clear of
+   them in portrait and in landscape.
+   ============================================================================ */
+
+.gd-hud {
+  --navy: rgba(16, 26, 46, 0.72);
+  --line: rgba(94, 232, 200, 0.55);
+  --teal: #5ee8c8;
+  --gold: #ffd56b;
+  --pink: #ff5fa2;
+  --text: #eaf2ff;
+  --edge: 18px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* the gaps between controls let drags through to the game */
+  color: var(--text);
+  font-size: 14px;
+}
+.gd-hud > * { pointer-events: auto; }
+.gd-hud [hidden] { display: none !important; }
+
+/* ---- Shared button look --------------------------------------------------- */
+.gd-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--navy);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  touch-action: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.gd-button.is-down { background: rgba(94, 232, 200, 0.35); border-color: var(--teal); }
+
+/* ---- Bottom left: moving -------------------------------------------------- */
+.gd-move {
+  position: absolute;
+  left: calc(var(--safe-left) + var(--edge));
+  bottom: calc(var(--safe-bottom) + var(--edge) + 6px);
+}
+.gd-move { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.gd-move [hidden] { display: none; }
+/* (The two arrow buttons of the old ring track were here. She walks freely with the MOVE stick now.) */
+
+.gd-stick {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--navy);
+  touch-action: none;
+}
+.gd-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  background: rgba(94, 232, 200, 0.5);
+  border: 2px solid var(--teal);
+  pointer-events: none;
+}
+
+/* ---- Bottom right: view switch and fire ----------------------------------- */
+.gd-actions {
+  position: absolute;
+  right: calc(var(--safe-right) + var(--edge));
+  bottom: calc(var(--safe-bottom) + var(--edge) + 6px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+.gd-view { width: 60px; height: 60px; flex-direction: column; font-size: 15px; line-height: 1.05; }
+.gd-view small { font-size: 9px; font-weight: 600; opacity: 0.8; }
+.gd-fire {
+  /* (always there, Joshua 2026-11-18: left of the view switch, low, where the right thumb rests) */
+  position: absolute;
+  right: calc(var(--safe-right) + var(--edge) + 72px);
+  bottom: calc(var(--safe-bottom) + var(--edge) + 18px);
+  width: 96px;
+  height: 96px;
+  font-size: 18px;
+  border-color: rgba(255, 95, 162, 0.8);
+  color: #ffd9e8;
+}
+.gd-fire.is-down { background: rgba(255, 95, 162, 0.45); border-color: var(--pink); }
+
+/* The view switch always sits ABOVE the fire button (Joshua, 2026-11-16), never beside it: the space left of FIRE
+   is where the right thumb drags to pan the camera. */
+
+/* ---- Centre: the first-person crosshair ----------------------------------- */
+.gd-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  pointer-events: none;
+  /* A plus sign with a gap in the middle, drawn with four gradients. */
+  background:
+    linear-gradient(var(--teal), var(--teal)) center top / 2px 9px no-repeat,
+    linear-gradient(var(--teal), var(--teal)) center bottom / 2px 9px no-repeat,
+    linear-gradient(var(--teal), var(--teal)) left center / 9px 2px no-repeat,
+    linear-gradient(var(--teal), var(--teal)) right center / 9px 2px no-repeat;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
+}
+
+/* ---- Top right: settings -------------------------------------------------- */
+.gd-gear {
+  position: absolute;
+  right: calc(var(--safe-right) + 12px);
+  top: calc(var(--safe-top) + 12px);
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+}
+/* 🔄 SWAP CHARACTER (Joshua, 2026-11-21: "Next to the Settings is good"): left of the gear */
+.gd-swap {
+  position: absolute;
+  right: calc(var(--safe-right) + 64px);
+  top: calc(var(--safe-top) + 12px);
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+}
+.gd-hud.is-editing .gd-swap[hidden] { display: flex !important; }
+/* "Now playing: John": a short note at the top middle, never in the way of a touch */
+.gd-notice {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top) + 12px);
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: rgba(8, 12, 20, 0.82);
+  border: 1px solid rgba(94, 232, 200, 0.55);
+  color: #e9f5f2;
+  font: 600 14px system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  /* (a long one wraps in the gap between the vitals card and the 🔄 / gear, not over them) */
+  max-width: 22vw;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.gd-notice[hidden] { display: none; }
+/* THE BATHROOM BUTTON (Joshua, 2026-11-19): left of the gear (and of 🔄), only when she needs to go; pulsing red when it is strong */
+.gd-bathroom {
+  position: absolute;
+  right: calc(var(--safe-right) + 116px);
+  top: calc(var(--safe-top) + 12px);
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  border-color: rgba(255, 194, 74, 0.85);
+}
+.gd-bathroom.is-strong { border-color: rgba(255, 90, 90, 0.95); animation: gd-bathroom-pulse 1s ease-in-out infinite; }
+@keyframes gd-bathroom-pulse { 50% { box-shadow: 0 0 14px rgba(255, 90, 90, 0.9); } }
+.gd-hud.is-editing .gd-bathroom[hidden] { display: flex !important; }
+.gd-settings {
+  position: absolute;
+  right: calc(var(--safe-right) + 12px);
+  top: calc(var(--safe-top) + 64px);
+  min-width: 230px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(4, 6, 13, 0.9);
+}
+/* The panel never runs off the bottom of a phone held sideways: past that height its rows scroll. */
+.gd-settings {
+  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y; /* the page itself never scrolls (index.html), so the panel must say that it may */
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+.gd-settings h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: 0.12em; color: var(--gold); }
+.gd-settings h2.gd-settings-part { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(94, 232, 200, 0.25); }
+/* A row with a drop-down list: its name on the left, the list on the right. */
+.gd-settings label.gd-choice { justify-content: space-between; min-height: 38px; }
+.gd-settings label.gd-choice.is-off { opacity: 0.4; }
+.gd-settings select {
+  min-width: 118px;
+  min-height: 32px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #101a2e;
+  color: var(--text);
+  font: inherit;
+}
+.gd-settings .gd-note { display: block; max-width: 250px; margin: -2px 0 4px; font-size: 10px; line-height: 1.3; opacity: 0.6; }
+.gd-settings label { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.gd-settings input { width: 22px; height: 22px; accent-color: var(--teal); }
+
+/* ---- Top left: the readout and the dome test buttons (with ?debug=1, or "Show FPS and test tools" in Settings) ----
+   THREE RULES keep it out of the way. (Joshua, 2026-11-17: "I can't access the settings". Two lines added to the
+   readout had made it grow over the gear and the view switch, and it was catching the finger.)
+     1. It is only READ. A touch on it goes straight through to whatever is under it; only its three small
+        buttons take a touch.
+     2. It is made FIRST (hud.ts), so every control is drawn on top of it and none can be hidden by it.
+     3. Its letters are the size written here on every device. A phone held sideways makes a long block of text
+        bigger by itself unless it is told not to ("text-size-adjust"); that had made these letters 18px, not 11px.
+   It keeps to the corner beside her vitals card (hud.ts: placeReadout), and its lines are kept short (main.ts). */
+.gd-debug {
+  position: absolute;
+  /* (tucked into the top-left corner, Joshua 2026-11-17: "it can move closer to the top left") */
+  left: calc(var(--safe-left) + 4px);
+  top: calc(var(--safe-top) + 4px);
+  max-width: calc(100% - var(--safe-left) - var(--safe-right) - 24px);
+  box-sizing: border-box;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(4, 6, 13, 0.72);
+  font: 10px/1.2 ui-monospace, Menlo, Consolas, monospace;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.gd-hud > .gd-debug { pointer-events: none; }
+.gd-debug pre { margin: 0; font: inherit; white-space: pre-wrap; color: var(--teal); }
+.gd-debug-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.gd-debug-row button {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--navy);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  pointer-events: auto; /* (rule 1: the buttons are the only part of the readout that takes a touch) */
+}
+
+/* ---- The two sticks in first person: MOVE in the corner, CAMERA beside it ---- */
+.gd-stick-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  opacity: 0.65;
+  pointer-events: none;
+}
+/* The camera stick is tinted pink so the two are easy to tell apart at a glance. */
+.gd-look-stick { border-color: rgba(255, 95, 162, 0.7); }
+.gd-look-stick .gd-stick-knob { background: rgba(255, 95, 162, 0.55); }
+/* FIRST PERSON, both sticks showing (Joshua, 2026-11-17): the two sticks are the SAME size and sit side by
+   side along the bottom, MOVE in the bottom-left corner and CAMERA just to the right of it, level with it.
+   The box that holds them is made wide enough for both, and each stick is placed inside it by hand:
+   --stick is their size, --gap the space between the two circles. */
+.gd-move:has(.gd-look-stick:not([hidden])) {
+  --stick: 112px;
+  --gap: 16px;
+  display: block;
+  width: calc(var(--stick) * 2 + var(--gap));
+  height: var(--stick);
+}
+.gd-move:has(.gd-look-stick:not([hidden])) .gd-stick {
+  position: absolute;
+  bottom: 0;
+  width: var(--stick);
+  height: var(--stick);
+}
+.gd-move:has(.gd-look-stick:not([hidden])) .gd-walk-stick { left: 0; }
+.gd-move:has(.gd-look-stick:not([hidden])) .gd-look-stick { left: calc(var(--stick) + var(--gap)); }
+
+
+/* THE BOXES THAT HOLD THE CONTROLS LET TOUCHES THROUGH (Joshua, 2026-11-17: dragging on the right of the picture had
+   stopped turning the view in first person). The box round the view switch and FIRE reaches to the screen's edge
+   (FIRE sits 170px in from it), and the box round the two sticks is as wide as both. A box is invisible, but it
+   was catching the finger, so a drag that began in its empty part never reached the game. Now only the buttons
+   and sticks themselves take a touch; the empty space round them belongs to the picture. */
+.gd-hud > .gd-move, .gd-hud > .gd-actions { pointer-events: none; }
+.gd-move > *, .gd-actions > * { pointer-events: auto; }
+
+/* ---- THE RING STICK (src/input/pace.ts): four circles on the MOVE stick, one where each ring begins ---------- */
+.gd-stick-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: 1px solid rgba(94, 232, 200, 0.28);
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* the circle the thumb's ring begins at is lit */
+.gd-stick-ring.is-on { border: 2px solid var(--gold); }
+/* Her pace in words, just above the stick. */
+.gd-pace {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+  pointer-events: none;
+}
+/* THE TOP PACE (Joshua's handoff, 2026-11-23): WALK / JOG / RUN / SPRINT in a row just over the MOVE stick; the one
+   chosen lit gold, the one she is at ringed teal (it says what the word over the stick said, which is hidden now). 200
+   px wide, each choice a quarter of it. Its own control: movable and sizable in Edit controls ("Top pace"); until then
+   hud.ts `followStick` keeps it over the stick wherever the stick is. This is only its place before that first look. */
+/* (the word over the stick: hidden, wherever Edit controls has put the stick) */
+.gd-walk-stick .gd-pace { display: none; }
+/* THE TOP PACE, A CURVE OVER THE MOVE STICK (v0.2.169; hud.ts `makePaceArc`, PACE_ARC): a picture inside the stick,
+   sized and placed as shares of it (--arc-size, --arc-at), so it moves and scales with the stick. The picture itself
+   takes no touch (its empty corners belong to the view and the stick); only its four sections do. */
+.gd-pace-arc {
+  position: absolute;
+  left: var(--arc-at);
+  top: var(--arc-at);
+  width: var(--arc-size);
+  height: var(--arc-size);
+  overflow: visible;
+  pointer-events: none;
+}
+.gd-pace-seg { pointer-events: auto; cursor: pointer; touch-action: none; }
+.gd-pace-seg-shape { fill: var(--navy); stroke: var(--line); stroke-width: 1; }
+/* (14 px at the stick's own 200 px since v0.2.170, the bigger curve; the picture is scaled with the stick) */
+.gd-pace-seg-text { fill: var(--text); font-size: 14px; font-weight: 800; letter-spacing: 0.05em; pointer-events: none; }
+/* (the one chosen: gold; the pace she is at now: a teal edge, and its word in teal unless it is the gold one) */
+.gd-pace-seg.is-on .gd-pace-seg-shape { fill: rgba(255, 213, 107, 0.88); stroke: var(--gold); }
+.gd-pace-seg.is-on .gd-pace-seg-text { fill: #1a1406; }
+.gd-pace-seg.is-now .gd-pace-seg-shape { stroke: var(--teal); stroke-width: 2.4; }
+.gd-pace-seg.is-now:not(.is-on) .gd-pace-seg-text { fill: var(--teal); }
+/* (winded: she can only walk, whatever is chosen) */
+.gd-pace-arc.is-winded .gd-pace-seg { opacity: 0.45; }
+/* THE LOCK'S LANE (v0.2.170; hud.ts LOCK_LANE, `makeLockLane`): a column over the stick's top, in shares of the stick
+   (its radius is 50 % of it): from 1.05 radii over its middle (2.5 % over its top) to 2.05 (a whole radius higher), a
+   quarter of a radius either side. Unseen until the thumb pushes past the rim; the chevrons light from the bottom up as
+   it goes, the lock grows gold when the thumb is in it; LOCKED, only the lock stays, gold, over the stick. */
+.gd-lock-lane {
+  position: absolute;
+  left: 37.5%;
+  width: 25%;
+  bottom: 102.5%;
+  height: 50%;
+  border: 1px dashed rgba(94, 232, 200, 0.55);
+  border-radius: 999px;
+  background: rgba(4, 6, 13, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  padding-top: 4px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.gd-lock-lane.is-arming, .gd-lock-lane.is-ready, .gd-lock-lane.is-locked { opacity: 1; }
+.gd-lock-lane-lock {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  border: 1px solid var(--line);
+  background: var(--navy);
+  transition: transform 0.12s;
+}
+.gd-lock-lane-chevron { color: var(--teal); font-size: 14px; line-height: 1; opacity: 0.35; }
+.gd-lock-lane-chevron:nth-child(4) { opacity: 0.85; }
+.gd-lock-lane-chevron:nth-child(3) { opacity: 0.6; }
+.gd-lock-lane.is-ready .gd-lock-lane-chevron { opacity: 1; }
+.gd-lock-lane.is-ready .gd-lock-lane-lock, .gd-lock-lane.is-locked .gd-lock-lane-lock {
+  transform: scale(1.15);
+  border-color: var(--gold);
+  background: rgba(255, 213, 107, 0.88);
+}
+/* (locked and no thumb in the lane: the lock alone, no column or chevrons, sitting just over the stick's top, not up at
+    the lane's end where, on the default layout, it lay over the WEEK chip and the FPS line the whole time she ran) */
+.gd-lock-lane.is-locked:not(.is-arming):not(.is-ready) { border-color: transparent; background: none; justify-content: flex-end; padding-top: 0; }
+.gd-lock-lane.is-locked:not(.is-arming):not(.is-ready) .gd-lock-lane-chevron { display: none; }
+/* (the knob, held at the top edge by the lock: gold) */
+.gd-walk-stick.is-locked .gd-stick-knob { background: rgba(255, 213, 107, 0.7); }
+/* ---- Her vitals card: the top left corner, the FPS line under it (Joshua's layout, 2026-11-18) ------------- */
+.gd-hud > .gd-top-slot {
+  position: absolute;
+  top: calc(var(--safe-top) + 8px);
+  left: calc(var(--safe-left) + 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  pointer-events: none;
+}
+.gd-fps { order: 1; font: 11px/1.2 ui-monospace, Menlo, monospace; color: var(--teal); text-shadow: 0 0 3px #000; white-space: nowrap; }
+
+/* THE MOVE STICK IS BIGGER THAN THE CAMERA STICK (Joshua, 2026-11-17: "a little bit bigger so each 1/5 had a little
+   more space... every 20 pixels is 1/5"): 200px across, so from its middle to its edge is 100px and each of its
+   five rings is 20px deep (hud.ts MOVE_TRAVEL). In first person the CAMERA stick keeps its size and sits beside
+   it, level with its bottom. */
+.gd-walk-stick, .gd-move:has(.gd-look-stick:not([hidden])) .gd-walk-stick { width: 200px; height: 200px; }
+.gd-move:has(.gd-look-stick:not([hidden])) { width: calc(200px + var(--gap) + var(--stick)); height: 200px; }
+.gd-move:has(.gd-look-stick:not([hidden])) .gd-look-stick { left: calc(200px + var(--gap)); }
+/* (v0.2.170: the top pace's curve now runs round the MOVE stick's right side, 146 px from its middle, 46 past its edge:
+   the CAMERA stick is set 56 px off it, not 16, so the two do not meet) */
+.gd-move:has(.gd-look-stick:not([hidden])) .gd-look-stick { --gap: 56px; }
+.gd-move:has(.gd-look-stick:not([hidden])) { --gap: 56px; }
+
+/* ---- Settings: the camera's sliders (FOV for each view, the starting zoom) ---------------------------------- */
+.gd-settings label.gd-slider { flex-wrap: wrap; gap: 4px 8px; }
+.gd-settings label.gd-slider b { font-weight: 600; min-width: 40px; text-align: right; }
+.gd-settings label.gd-slider input[type="range"] { flex: 1 0 100%; accent-color: var(--teal, #5ee8c8); }
+
+/* ---- EACH GUN'S ROUNDS (Joshua, 2026-11-17): top right, under the gear; red when a gun clicks empty ---------- */
+.gd-ammo {
+  position: absolute;
+  right: calc(var(--safe-right) + var(--edge));
+  top: calc(var(--safe-top) + var(--edge) + 52px);
+  padding: 3px 8px;
+  border: 1px solid rgba(94, 232, 200, 0.5);
+  border-radius: 8px;
+  background: rgba(4, 6, 13, 0.6);
+  color: #eaf2ff;
+  font: 700 12px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+.gd-ammo.is-empty { border-color: #ff5fa2; color: #ffb3d1; }
+
+
+/* ---- JOSHUA'S LAYOUT (2026-11-18, "design 4"): THE RAIL, L / R and THE PROMPT --------------------------------------
+   Square buttons down the right edge, each shown only when it has something to do (HOLSTER / DRAW, RELOAD, CAM,
+   and AUTO / MANUAL); L and R beside the top of it; the prompt bubble half way down, only near something. Each is
+   placed on its own, so each can be moved in Edit controls. Never in the bottom corners. */
+.gd-rail {
+  position: absolute;
+  right: calc(var(--safe-right) + 12px);
+  width: 54px;
+  height: 46px;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  border-radius: 12px;
+}
+.gd-rail small { font-size: 8px; font-weight: 600; opacity: 0.75; letter-spacing: 0.02em; }
+.gd-rail-holster { top: calc(var(--safe-top) + 100px); }
+.gd-rail-reload { top: calc(var(--safe-top) + 152px); }
+.gd-rail-cam { top: calc(var(--safe-top) + 204px); }
+.gd-rail-aim { top: calc(var(--safe-top) + 256px); height: 32px; border-color: rgba(255, 201, 60, 0.75); color: #ffd77a; }
+.gd-rail-aim.is-auto { border-color: rgba(94, 232, 200, 0.8); color: #c9fff1; }
+/* 🔦 LIGHT (v0.2.153, the prologue's flashlight): where HOLSTER is on the other maps; lit while it is on */
+.gd-rail-light { top: calc(var(--safe-top) + 100px); font-size: 16px; }
+.gd-rail-light small { font-size: 8px; }
+.gd-rail-light.is-on { border-color: rgba(255, 215, 122, 0.9); background: rgba(255, 215, 122, 0.22); color: #fff3d0; }
+/* THE STORY'S SCREEN (v0.2.153): no guns in the prologue, so none of their buttons */
+.gd-hud.is-story .gd-fire, .gd-hud.is-story .gd-rail-holster, .gd-hud.is-story .gd-rail-reload,
+.gd-hud.is-story .gd-rail-aim, .gd-hud.is-story .gd-hands, .gd-hud.is-story .gd-ammo { display: none !important; }
+.gd-hands {
+  position: absolute;
+  right: calc(var(--safe-right) + 74px);
+  top: calc(var(--safe-top) + 100px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gd-hand { width: 40px; height: 30px; font-size: 13px; border-radius: 10px; }
+.gd-hand.is-on { background: rgba(94, 232, 200, 0.35); border-color: var(--teal); }
+.gd-prompt {
+  position: absolute;
+  right: calc(var(--safe-right) + 150px);
+  top: calc(var(--safe-top) + 150px);
+  min-width: 140px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 21px;
+  border-color: rgba(255, 95, 162, 0.9);
+  color: #ffd6e7;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+/* THE ⇄ AT THE PROMPT'S END (at home: the next way of using what is here): a tap of its own */
+.gd-prompt .gd-prompt-more {
+  display: inline-block;
+  margin: -8px -12px -8px 12px;
+  padding: 8px 10px;
+  border-left: 1px solid rgba(255, 95, 162, 0.55);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: #ffeaf3;
+}
+/* (while arranging the controls, everything shows, so it can be placed) */
+.gd-hud.is-editing .gd-rail[hidden], .gd-hud.is-editing .gd-prompt[hidden] { display: flex !important; }
+.gd-hud.is-editing .gd-hands[hidden] { display: flex !important; }
+
+/* HER PREGNANCY in Settings (Joshua, 2026-11-19): the belly row's lock. (The time lapse's week chip at the top of the
+   screen went with the time lapse, v0.2.165.) */
+.gd-settings label.gd-belly .gd-lock { min-width: 34px; min-height: 30px; padding: 2px 6px; font-size: 15px; }
+.gd-crosshair.is-away { visibility: hidden; }
+
+/* HER OUTFIT AS PICTURES (Settings): a grid of small tiles, the one she wears outlined */
+.gd-outfits { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 2px; }
+.gd-outfit-grid { display: grid; grid-template-columns: repeat(3, 84px); gap: 6px; }
+.gd-outfit {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 3px; border: 1px solid var(--line); border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04); color: inherit; font: inherit; font-size: 10px; line-height: 1.15;
+}
+.gd-outfit img { width: 72px; height: 120px; object-fit: cover; border-radius: 6px; background: #1b2030; }
+.gd-outfit span { max-width: 78px; text-align: center; }
+.gd-outfit.is-on { border-color: #5ee8c8; box-shadow: 0 0 0 1px #5ee8c8 inset; }
+
+/* CROUCH and PRONE (her stance, Joshua 2026-11-20): two small buttons side by side just above FIRE; lit while she is in
+   that stance. Movable in Edit controls. */
+.gd-stance {
+  position: absolute;
+  bottom: calc(var(--safe-bottom) + var(--edge) + 122px);
+  width: 50px;
+  height: 34px;
+  padding: 0;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+.gd-crouch { right: calc(var(--safe-right) + var(--edge) + 124px); }
+.gd-prone { right: calc(var(--safe-right) + var(--edge) + 70px); }
+.gd-stance.is-on { border-color: #5ee8c8; background: rgba(94, 232, 200, 0.28); color: #eafff9; }
+
+/* TEST TOOLS -> Ground colours (v0.2.166): one row per kind of ground, its name, then base and accent as the phone's own
+   colour pickers with their codes */
+.gd-ground-colours { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; }
+.gd-ground-colours-title { font: 600 13px system-ui; color: #cfe8e2; }
+.gd-ground-colour { display: grid; grid-template-columns: 64px 34px 66px 34px 66px; align-items: center; gap: 6px; font: 12px system-ui; color: #e8f1ef; }
+.gd-ground-colour input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: none; }
+.gd-ground-colour code { font: 11px ui-monospace, monospace; color: #b9cbc7; }
+.gd-ground-colours .gd-button { align-self: flex-start; margin-top: 4px; }

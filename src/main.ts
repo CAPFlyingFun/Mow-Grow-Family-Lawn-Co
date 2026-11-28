@@ -1,19 +1,29 @@
 // ============================================================================
-// main.ts: MOW & GROW, step 1: the island viewer.
+// main.ts: MOW & GROW, the first playable: Kimberly and Mark on the island.
 //
-// Loads the ground (terrain/heights.ts), draws it (terrain/terrainView.ts),
-// adds the sea and the sky, and lets you fly round with a free camera
-// (camera/flyCamera.ts). It starts over the couple's home lot in Wailua.
+// Loads the ground (terrain/heights.ts), draws it (terrain/terrainView.ts), adds the sea and the sky, the couple
+// (characters/couple.ts) and plays them GDM's way (player/player.ts) with GDM's own controls (vendor/gdm/src/ui/hud.ts:
+// the MOVE stick, its pace rings and top pace, the view switch, the camera styles, 🔄 swap, the vitals card).
 //
-// The buttons (top right): jump to a place, pick a speed, 🧍 walk on the
-// ground, 🔍 switch the 1 m lidar off and on to compare with the old ground.
+// Our tests (top right, under 🔄): 🎥 the free camera (camera/flyCamera.ts), her pregnancy and belly, places to jump
+// to, speeds, 🧍 walk, 🔍 the 1 m lidar off and on.
+//
+// THE FLOATING ORIGIN (Joshua, 2026-11-28: up close, "that wave/heat effect", their bodies blurred and wobbling):
+// the island's metres are big numbers here (the home lot is 21.9 km east of the middle), and a graphics chip works
+// in 32-bit numbers, good to about 2 mm at 22 km: their skin, skeleton and the camera, worked out that far out, shook
+// by millimetres every frame. GDM never had it: its island is drawn with the arrival spot at (0, 0). So here every
+// thing in the world is in `world`, a group moved back by `origin` (a spot near the camera, kept on a 256 m grid) just
+// while the frame is drawn: what the chip works with is always near (0, 0). The game itself keeps its true metres.
 // ============================================================================
 import * as THREE from 'three';
 import './style.css';
 import { loadIsland } from './terrain/heights';
 import { TerrainView, DEEP } from './terrain/terrainView';
 import { FlyCamera } from './camera/flyCamera';
-import { Input } from './input/input';
+import { Controls } from '../vendor/gdm/src/input/controls';
+import { Hud } from '../vendor/gdm/src/ui/hud';
+import { loadHeroineSettings } from '../vendor/gdm/src/heroine/heroineSettings';
+import { CAMERA_STYLES, CAMERA_STYLE_NAMES, type CameraStyle } from '../vendor/gdm/src/camera/cameraRig';
 import { Player } from './player/player';
 import { VitalsPanel } from '../vendor/gdm/src/vitals/vitalsPanel';
 import { Download } from './core/download';
@@ -27,7 +37,6 @@ declare const __BUILD_ID__: string;
 declare const __LOAD_BYTES__: Record<CoupleStage, number>;
 
 startOffline();
-const readout = document.getElementById('readout')!;
 // the version on the loading screen too (so a phone shows at once whether it has the newest build)
 document.getElementById('loadVersion')!.textContent = `v${__MG_VERSION__} · ${__BUILD_ID__}`;
 const app = document.getElementById('app')!;
@@ -37,6 +46,15 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuff
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+/** Everything that has a place on the island (moved back by the floating origin while drawing: see the top). */
+const world = new THREE.Group();
+world.name = 'world';
+scene.add(world);
+/** The floating origin: the game spot drawn at the chip's (0, 0) this frame (on a 256 m grid, near the camera). */
+const origin = new THREE.Vector2();
+const ORIGIN_GRID = 256;
+/** The camera stick pushed fully over turns the view like a drag of this many pixels a second (GDM main.ts). */
+const LOOK_STICK_SPEED = 520;
 const SKY = new THREE.Color('#9fd0f0');
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 4000, 48000); // (the far island fades into the sky's haze)
@@ -82,7 +100,22 @@ seabed.rotation.x = -Math.PI / 2;
 seabed.position.y = -60;
 scene.add(seabed);
 
-const input = new Input(renderer.domElement);
+// GDM'S CONTROLS (vendor/gdm/src/input/controls.ts): drags and pinches on the 3D view, the mouse wheel, W A S D and
+// the arrows; the MOVE stick and the camera stick are its HUD's (main.ts start(): `Hud`)
+const controls = new Controls(renderer.domElement);
+// (the free camera's own keys: Space / E up, C / Q down, Shift faster; GDM's Controls has no up or down)
+const flyKeys = new Set<string>();
+addEventListener('keydown', (e) => flyKeys.add(e.code));
+addEventListener('keyup', (e) => flyKeys.delete(e.code));
+addEventListener('blur', () => flyKeys.clear());
+let flyVertical = 0;
+for (const [id, v] of [['upBtn', 1], ['downBtn', -1]] as const) {
+  const b = document.getElementById(id)!;
+  b.addEventListener('pointerdown', (e) => { flyVertical = v; b.classList.add('held'); b.setPointerCapture(e.pointerId); });
+  const up = () => { if (flyVertical === v) flyVertical = 0; b.classList.remove('held'); };
+  b.addEventListener('pointerup', up);
+  b.addEventListener('pointercancel', up);
+}
 const fly = new FlyCamera(camera);
 // 🎥 THE FREE CAMERA or PLAYING (Kimberly or Mark, GDM's way: player/player.ts). Playing is the default.
 let flying = false;
@@ -159,9 +192,9 @@ async function start() {
   whatEl.textContent = 'Building the ground…';
   const terrain = new TerrainView(heights);
   (window as unknown as { mg: unknown }).mg = { terrain, fly, heights }; // (for testing in the browser's console)
-  scene.add(terrain.group);
+  world.add(terrain.group);
   const ocean = createOcean(sea);
-  scene.add(ocean.mesh);
+  world.add(ocean.mesh);
 
   // places to jump to: where to stand, what to look at
   const ground = (x: number, z: number) => Math.max(0, heights.heightAt(x, z));
@@ -188,6 +221,7 @@ async function start() {
   const [hx0, hz0] = info.places.home_lot;
   const STAGE_NAMES: Record<CoupleStage, string> = { kimberly: 'Kimberly', live: 'Kimberly\'s live body', mark: 'Mark' };
   const couple = createCouple(renderer, scene, new THREE.Vector3(hx0, ground(hx0, hz0), hz0), ground, {
+    holder: world,
     gapMs: 1000, // (a second between big loads, as GDM: kinder to the phone's memory)
     onStage: (stage, done) => {
       if (done) { charDone += __LOAD_BYTES__[stage]; current = null; }
@@ -209,21 +243,55 @@ async function start() {
     const b = couple.bodies();
     for (const who of ['kimberly', 'mark'] as const) {
       const body = b[who];
-      if (body && !player.has(who)) { const s = couple.standing(who); player.add(who, body, s.x, s.z, s.yaw); }
+      if (body && !player.has(who)) {
+        const s = couple.standing(who);
+        player.add(who, body, s.x, s.z, s.yaw);
+        if (player.both) hud.setSwap(player.who === 'kimberly' ? 'Mark' : 'Kimberly'); // (🔄 shows once there is someone to swap to)
+      }
     }
   };
-  // GDM'S VITALS PANEL (vitals/vitalsPanel.ts, as GDM starts it: the list, the basics, both units), for the one played
-  const vitalsPanel = new VitalsPanel();
-  document.getElementById('hudLeft')!.appendChild(vitalsPanel.element);
-  const swapBtn = document.getElementById('swapBtn')!, viewBtn = document.getElementById('viewBtn')!;
-  const showWho = () => { swapBtn.textContent = player.who === 'kimberly' ? '🔄 Kimberly' : '🔄 Mark'; };
-  swapBtn.addEventListener('click', () => { if (flying) setFlying(false); else player.swap(); showWho(); });
-  viewBtn.addEventListener('click', () => {
-    if (flying) setFlying(false);
-    player.toggleView();
-    viewBtn.textContent = player.rig.mode === 'first' ? '👁️ Eyes' : '👁️ Behind';
-    viewBtn.classList.toggle('on', player.rig.mode === 'first');
+  // ---- GDM'S CONTROLS ON SCREEN (vendor/gdm/src/ui/hud.ts, unchanged; what Mow & Grow has no use for yet is hidden in
+  // style.css): the MOVE stick with its five rings and the TOP PACE curve over it (bottom left), the view switch and
+  // the camera stick in first person (bottom right / left), CAM (the camera styles: follow, shoulder, orbit, top, drone,
+  // cinematic, sides), 🔄 swap (top right), the vitals card and the readout (top left).
+  // Its settings start as GDM's own start (GDM's Settings are not ours: none of its saved choices are read here); the
+  // TOP PACE is ours, kept on this phone.
+  const graphics = loadHeroineSettings(new URLSearchParams('heroine=fast'));
+  const PACE_CAP_KEY = 'mg.paceCap';
+  try { const saved = Number(localStorage.getItem(PACE_CAP_KEY)); if (saved >= 1 && saved <= 4) graphics.paceCap = Math.round(saved); } catch { /* (private browsing) */ }
+  let cameraStyle: CameraStyle = 'follow';
+  const hud = new Hud(document.getElementById('ui')!, controls, {
+    debug: true,
+    onDebugChange: () => {},
+    graphics,
+    onGraphicsChange: (key, value) => {
+      (graphics as unknown as Record<string, unknown>)[key] = value;
+      if (key === 'paceCap') { try { localStorage.setItem(PACE_CAP_KEY, String(value)); } catch { /* (private browsing) */ } }
+    },
+    onToggleView: () => { if (flying) setFlying(false); player.toggleView(); applyView(); },
+    onCameraStyle: () => {
+      cameraStyle = CAMERA_STYLES[(CAMERA_STYLES.indexOf(cameraStyle) + 1) % CAMERA_STYLES.length];
+      applyView();
+    },
+    onSwap: () => {
+      if (flying) { setFlying(false); return; }
+      player.swap();
+      applyView();
+      hud.setSwap(player.who === 'kimberly' ? 'Mark' : 'Kimberly');
+      hud.showNotice(`Now playing: ${player.who === 'kimberly' ? 'Kimberly' : 'Mark'}`);
+    },
+    onDomeDebug: () => {},
   });
+  /** The view as GDM's `applyView`: the camera style (third person), their head hidden in first, the HUD told. */
+  const applyView = (): void => {
+    player.rig.setStyle(cameraStyle);
+    hud.setView(player.rig.mode);
+    hud.setCameraStyle(CAMERA_STYLE_NAMES[cameraStyle]);
+  };
+  applyView();
+  // GDM'S VITALS CARD (vitals/vitalsPanel.ts), top left where GDM has it (`topSlot`), for the one played
+  const vitalsPanel = new VitalsPanel();
+  hud.topSlot().appendChild(vitalsPanel.element);
   flyBtn.addEventListener('click', () => {
     if (!flying) {
       // the free camera starts where the player's camera is, looking the same way
@@ -233,26 +301,36 @@ async function start() {
     }
     setFlying(!flying);
   });
-  // (keys: Tab or R swaps, V the view, F the free camera)
+  // (keys: V the view, as GDM; and ours: Tab or R swaps, F the free camera)
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (e.code === 'Tab' || e.code === 'KeyR') { e.preventDefault(); swapBtn.click(); }
-    else if (e.code === 'KeyV') viewBtn.click();
+    if (e.code === 'KeyV') { if (flying) setFlying(false); player.toggleView(); applyView(); }
+    else if (e.code === 'Tab' || e.code === 'KeyR') { e.preventDefault(); if (flying) setFlying(false); else { player.swap(); applyView(); } }
     else if (e.code === 'KeyF') flyBtn.click();
   });
-  // 🤰 her belly, a test for now (quests and the story will set it): her milk follows it (characters/smiths.ts)
+  // 🤰 HER PREGNANCY AND BELLY, a test for now (quests and the story will set them): her milk follows her belly
+  // (characters/smiths.ts). PREGNANCY IS OFF to begin with (Joshua, 2026-11-28); the buttons go one step at a time:
+  //   Not pregnant  -> +  -> 0 %, pregnant  -> +  -> 1 %, pregnant  -> ...      and − the other way.
   // (1 % a tap, as GDM's; HELD, it keeps going: after half a second, 10 steps a second, then 25 after two seconds)
+  const bellyText = document.getElementById('bellyText')!;
+  const showBelly = () => { bellyText.textContent = `🤰 ${player.bellyText(couple.belly, couple.pregnant)}`; };
+  const stepBelly = (by: number) => {
+    if (by > 0 && !couple.pregnant) couple.setPregnant(true);             // (not pregnant -> pregnant, at the belly she has)
+    else if (by < 0 && couple.pregnant && couple.belly <= 0) couple.setPregnant(false); // (0 %, pregnant -> not pregnant)
+    else couple.setBelly(couple.belly + by);
+    showBelly();
+  };
   const holdStep = (id: string, step: number) => {
     const b = document.getElementById(id)!;
     let timer = 0, began = 0;
     const tick = () => {
-      couple.setBelly(couple.belly + step);
+      stepBelly(step);
       timer = window.setTimeout(tick, performance.now() - began > 2500 ? 40 : 100);
     };
     b.addEventListener('pointerdown', (e) => {
       b.setPointerCapture(e.pointerId);
       began = performance.now();
-      couple.setBelly(couple.belly + step);
+      stepBelly(step);
       timer = window.setTimeout(tick, 500);
     });
     const stop = () => { clearTimeout(timer); };
@@ -261,6 +339,7 @@ async function start() {
   };
   holdStep('bellyDown', -1);
   holdStep('bellyUp', 1);
+  showBelly();
   go('couple');
   setFlying(false); // (but the game starts playing her)
 
@@ -280,12 +359,27 @@ async function start() {
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     elapsed += dt;
     resize(); // (cheap: does nothing unless the screen's size changed)
-    const f = input.take();
+    // 1. WHAT THE PLAYER DID (GDM's Controls: the MOVE stick or keys, the drag, the pinch or wheel, the camera stick)
+    controls.moveScale = graphics.moveSensitivity / 100;
+    player.rig.lookScale = graphics.lookSensitivity / 100;
+    controls.sample();
+    if (controls.autoRun && (flying || player.winded)) { controls.autoRun = false; controls.sample(); } // (the lock lets go winded: GDM)
+    const stickLookX = controls.lookStickX * Math.abs(controls.lookStickX) * LOOK_STICK_SPEED * dt;
+    const stickLookY = controls.lookStickY * Math.abs(controls.lookStickY) * LOOK_STICK_SPEED * dt;
+    const lookX = controls.takeLookX() + stickLookX, lookY = controls.takeLookY() - stickLookY, zoom = controls.takeZoom();
     handOver(); // (cheap: does nothing once both are handed over)
-    if (flying || !player.ready) fly.update(dt, flying ? f : { ...f, stickX: 0, stickY: 0, lookX: 0, lookY: 0, zoom: 0, vertical: 0 }, ground);
-    // (while the free camera is on it has the stick: they stand where they were left)
-    if (player.rig.camera.aspect !== camera.aspect) player.rig.resize(innerWidth, innerHeight); // (the follow camera's shape)
-    player.update(dt, flying ? { ...f, stickX: 0, stickY: 0, lookX: 0, lookY: 0, zoom: 0 } : f, couple.belly);
+    // 2. THE FREE CAMERA has the stick while it is on; otherwise it only holds the view until she is in
+    if (flying || !player.ready) {
+      const shift = flyKeys.has('ShiftLeft') || flyKeys.has('ShiftRight');
+      const vertical = flyVertical + (flyKeys.has('Space') || flyKeys.has('KeyE') ? 1 : 0) - (flyKeys.has('KeyC') || flyKeys.has('KeyQ') ? 1 : 0);
+      fly.update(dt, flying ? { stickX: controls.moveX, stickY: controls.moveY, lookX, lookY, zoom, vertical, shift }
+        : { stickX: 0, stickY: 0, lookX: 0, lookY: 0, zoom: 0, vertical: 0, shift: false }, ground);
+    }
+    // 3. THEM (they stand where they were left while the free camera has the stick)
+    if (player.rig.camera.aspect !== camera.aspect) player.rig.resize(drawnW, drawnH); // (the follow camera's shape)
+    player.update(dt, flying ? { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, paceCap: graphics.paceCap }
+      : { moveX: controls.moveX, moveY: controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
+    hud.setPace(player.paceName, player.paceRing);
     if (!flying && player.ready) {
       // the follow camera's view, put on the one camera the game draws with
       const c = player.rig.camera;
@@ -304,24 +398,34 @@ async function start() {
     fog.far = Math.max(48000, alt * 3.2);
     if (Math.abs(camera.far - fog.far * 1.25) > 1000) { camera.far = fog.far * 1.25; camera.updateProjectionMatrix(); }
     terrain.update(fly.pos, 7); // (up to 7 ms a frame building ground: the rest is drawing)
+    // 4. DRAWN NEAR (0, 0): the world and the camera moved back by the floating origin just for drawing (see the top)
+    origin.set(Math.round(camera.position.x / ORIGIN_GRID) * ORIGIN_GRID, Math.round(camera.position.z / ORIGIN_GRID) * ORIGIN_GRID);
+    world.position.set(-origin.x, 0, -origin.y);
+    ocean.origin.copy(origin);
+    camera.position.x -= origin.x; camera.position.z -= origin.y;
     renderer.render(scene, camera);
+    camera.position.x += origin.x; camera.position.z += origin.y;
+    // (and back to true metres at once: the game reads world spots from the drawn objects, such as their eyes for the
+    //  first-person camera, so between frames nothing may stay moved)
+    world.position.set(0, 0, 0);
+    world.updateMatrixWorld(true);
     // the loading screen goes once the couple are in and the ground round the camera is built
     if (!loaded && coupleIn && terrain.waiting === 0) {
       loaded = true;
       document.getElementById('loading')!.classList.add('done');
-      readout.classList.remove('hidden');
       gameIsUp();
     }
     if (now - shown > 250) {
       shown = now;
       const g = heights.heightAt(fly.pos.x, fly.pos.z), r = renderer.info.render;
-      readout.innerHTML =
-        `<b>${fps.toFixed(0)} FPS</b>  Mow & Grow v${__MG_VERSION__} · ${__BUILD_ID__}\n` +
+      hud.setFps(`${fps.toFixed(0)} FPS · v${__MG_VERSION__}`);
+      hud.setReadout(
+        `Mow & Grow v${__MG_VERSION__} · ${__BUILD_ID__}\n` +
         `x ${fly.pos.x.toFixed(0)}  z ${fly.pos.z.toFixed(0)}  · ` +
         (flying ? `🎥 ${fly.speed} m/s${fly.walk ? ' · walking' : ''}\n` : `playing ${player.who === 'kimberly' ? 'Kimberly' : 'Mark'}${player.paceName ? ` · ${player.paceName}` : ''}\n`) +
         `ground ${g.toFixed(1)} m · eyes ${(fly.pos.y - g).toFixed(1)} m up · ${heights.layerAt(fly.pos.x, fly.pos.z)}\n` +
         `${(r.triangles / 1e6).toFixed(2)}M triangles · ${r.calls} draws${terrain.waiting ? ` · building ${terrain.waiting}` : ''}\n` +
-        couple.status() + (savedLine() ? `\n${savedLine()}` : '');
+        couple.status() + (savedLine() ? `\n${savedLine()}` : ''));
     }
   });
 }

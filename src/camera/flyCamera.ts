@@ -9,11 +9,24 @@
 //              speed you picked, if slower).
 //
 // It never goes under the ground (1.5 m above it at the least). Its numbers
-// come from input/input.ts, as the player's do.
+// come from GDM's Controls (main.ts), as the player's do.
 // Facing: yaw 0 looks north (-z), yaw +90° looks west; pitch up is +.
 // ============================================================================
 import * as THREE from 'three';
-import type { Frame } from '../input/input';
+
+/** What moves the free camera this frame (main.ts reads it from GDM's Controls, the ▲ ▼ buttons and the keys). */
+export interface Frame {
+  /** the MOVE stick or W A S D: x right, y forward, -1..1 */
+  stickX: number; stickY: number;
+  /** the drag since last frame (pixels) */
+  lookX: number; lookY: number;
+  /** the zoom since last frame (+ out): changes the speed */
+  zoom: number;
+  /** ▲ ▼ (or Space / E, C / Q): +1 up, -1 down */
+  vertical: number;
+  /** Shift: 4x faster */
+  shift: boolean;
+}
 
 export class FlyCamera {
   readonly pos = new THREE.Vector3();

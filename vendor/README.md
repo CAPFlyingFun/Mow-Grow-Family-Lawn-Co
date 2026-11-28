@@ -2,12 +2,12 @@
 
 | Folder | What | From |
 | --- | --- | --- |
-| `gdm/src/` | the files of Galaxy Defenders: Motherlands that make its characters' bodies (the fast body, its looks, the live body), and play them (pace, motion, body turning, the camera rig, the vitals, their panel, the breathing sound, the pregnancy chart) | `CAPFlyingFun/Galaxy-Defenders-Motherlands`, `Game/src/`, commit `c07b6b0` (2026-11-27) |
+| `gdm/src/` | the files of Galaxy Defenders: Motherlands that make its characters' bodies (the fast body, its looks, the live body), and play them (pace, motion, body turning, the camera rig, the vitals, their panel, the breathing sound, the pregnancy chart), and GDM's on-screen controls (`ui/hud.ts`, `hud.css`, `input/controls.ts`) | `CAPFlyingFun/Galaxy-Defenders-Motherlands`, `Game/src/`, commit `c07b6b0` (2026-11-27) |
 | `charb/src/` | the files of GDM's `Char_B/src/` (its copy of the Custom Character Builder System, builder commit `0e66b62`, v0.9.76) that those use | the same GDM commit |
 
-**Only the files they need** (282, found by following their imports from `createFastHeroine`, `openLiveBody`,
+**Only the files they need** (292, found by following their imports from `createFastHeroine`, `openLiveBody`,
 `LOOKS`, and for playing them `Pace`, `PlayerMotion`, `BodyTurn`, `CameraRig`, `HeroineVitals`, `VitalsPanel`,
-`BreathSound`, `Sound` and `PregnancyPlan`, type-only imports included), each copied unchanged to the same path. Nothing else of either repo.
+`BreathSound`, `Sound`, `PregnancyPlan`, `Hud` and `Controls`, type-only imports included; plus `ui/hud.css`), each copied unchanged to the same path. Nothing else of either repo.
 
 **Their files are this game's own:** `public/charb/` (the 18 builder files the Smiths load, copied unchanged from
 GDM's `Char_B/public`, listed in `public/charb/FILES.json`) and `public/heroines/kimberly/`, `mark/` (their baked
@@ -18,7 +18,7 @@ stops the build with a message if a re-copy no longer fits): the builder finds i
 hands out its hidden builder room, and the room its control panel, so Kimberly's milk can be set.
 
 **THE BOUNDARY:** the game talks to them only through `src/characters/couple.ts`, `smiths.ts` and
-`src/player/player.ts` (which links the playing pieces up as GDM's `main.ts` does), and the vitals panel in `main.ts` (`createFastHeroine`,
+`src/player/player.ts` (which links the playing pieces up as GDM's `main.ts` does), and the vitals panel, `Hud` and `Controls` in `main.ts` (what of the HUD has no use here yet is hidden in `src/style.css`, never changed in its files) (`createFastHeroine`,
 `openLiveBody`, `LOOKS`, `LOOK_GEAR`, `setPosition`, `setYaw`, `setGround`, `setWalk`, `setBelly`, `update`). To update: copy the same files again from a newer GDM
 commit (and any new ones their imports now reach), change the commits above, build, and test. Fixes belong in GDM
 (or the builder) first, then are copied here.

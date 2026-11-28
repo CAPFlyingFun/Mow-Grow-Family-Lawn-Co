@@ -33,26 +33,23 @@
       </div>
     </div>
 
-    <!-- The top of the screen: the readout (the build, frames per second, where you are) and the buttons (places to
-         jump to, speeds, tests). Side by side when the screen is wide; one above the other when it's tall. -->
     <!-- No signal: a small note (src/core/offline.ts) -->
     <div id="offlineNote" class="offline-note hidden"></div>
 
-    <div class="hud-top">
-      <!-- left: the readout, and under it GDM's vitals panel for the one played (main.ts) -->
-      <div id="hudLeft" class="hud-left">
-        <div id="readout" class="readout hidden"></div>
-      </div>
-      <div class="buttons">
-      <!-- playing: who you play (🔄 swaps), the view (behind them or their eyes), the free camera -->
+    <!-- THE CONTROLS: GDM's own (vendor/gdm/src/ui/hud.ts, made by main.ts in here): the MOVE stick with its pace
+         rings and the top pace over it (bottom left), the view switch and the camera style (bottom right), 🔄 swap
+         (top right), the vitals card and the readout (top left). Touches pass through the gaps to the 3D view. -->
+    <div id="ui"></div>
+
+    <!-- OUR TESTS, top right under 🔄: the free camera, her pregnancy and belly, and (free camera only) places to jump
+         to, its speeds, walking and the 1 m compare. Not GDM's: Mow & Grow's own until the game has its menus. -->
+    <div id="tests" class="tests">
       <div class="row">
-        <button id="swapBtn" class="chip on">🔄 Kimberly</button>
-        <button id="viewBtn" class="chip">👁️ Behind</button>
         <button id="flyBtn" class="chip">🎥 Free cam</button>
-        <button id="bellyDown" class="chip">🤰 −1%</button>
-        <button id="bellyUp" class="chip">+1%</button>
+        <button id="bellyDown" class="chip">−</button>
+        <span id="bellyText" class="chip chip-text">🤰 Not pregnant</span>
+        <button id="bellyUp" class="chip">+</button>
       </div>
-      <!-- the free camera: places to jump to, its speed, walking -->
       <div class="row">
         <button class="chip" data-go="home">🏠 Home lot</button>
         <button class="chip" data-go="arrival">🏖️ Arrival</button>
@@ -67,11 +64,8 @@
         <button id="walkBtn" class="chip">🧍 Walk</button>
         <button id="compareBtn" class="chip">🔍 1 m: on</button>
       </div>
-      </div>
     </div>
-
-    <!-- Bottom left: the move stick (touch). Bottom right: up / down (the free camera only). -->
-    <div id="stick" class="stick"><div id="knob" class="knob"></div></div>
+    <!-- the free camera's up and down (it uses GDM's MOVE stick to fly) -->
     <div class="updown fly-only">
       <button id="upBtn" class="round">▲</button>
       <button id="downBtn" class="round">▼</button>

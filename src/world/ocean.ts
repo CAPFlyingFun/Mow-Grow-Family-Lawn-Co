@@ -87,6 +87,11 @@ export interface Ocean {
   readonly mesh: THREE.Mesh;
   /** Every frame: the sea follows the camera, and its waves move on. */
   update(seconds: number, camera: THREE.Camera): void;
+  /**
+   * THE FLOATING ORIGIN (main.ts): the game spot drawn at the GPU's (0, 0) this frame. The sea is drawn shifted with
+   * everything else; its waves, shores and ripples are worked out in game metres all the same (this added back).
+   */
+  readonly origin: THREE.Vector2;
 }
 
 export function createOcean(pics: OceanPictures): Ocean {
@@ -119,6 +124,7 @@ export function createOcean(pics: OceanPictures): Ocean {
   ripples.needsUpdate = true;
   const uRipple = { value: ripples };
   const uTime = { value: 0 };
+  const uOrigin = { value: new THREE.Vector2() };
   const [dx0, dz0, dSize] = pics.detailBox;
 
   material.onBeforeCompile = (shader) => {
@@ -127,17 +133,18 @@ export function createOcean(pics: OceanPictures): Ocean {
     shader.uniforms.uCoastD = uCoastD;
     shader.uniforms.uTime = uTime;
     shader.uniforms.uRipple = uRipple;
+    shader.uniforms.uOrigin = uOrigin;
     // THE SWELL: each point raised by the sum of the waves, with its true slope for the light; faded out far away
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vOceanWpos;\nuniform float uTime;\n${wavesGlsl()}\nfloat wH;`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vOceanWpos;\nuniform float uTime;\nuniform vec2 uOrigin;\n${wavesGlsl()}\nfloat wH;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-        vec3 wWp = (modelMatrix * vec4(position, 1.0)).xyz;
-        float wFade = 1.0 - smoothstep(180.0, 1400.0, length(wWp.xz - cameraPosition.xz));
+        vec3 wWp = (modelMatrix * vec4(position, 1.0)).xyz + vec3(uOrigin.x, 0.0, uOrigin.y);
+        float wFade = 1.0 - smoothstep(180.0, 1400.0, length(wWp.xz - (cameraPosition.xz + uOrigin)));
         wH = oceanH(wWp.xz, uTime) * wFade;
         vec2 wG = oceanGrad(wWp.xz, uTime) * wFade;
         objectNormal = normalize(vec3(-wG.x, 1.0, -wG.y));`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n        transformed.y += wH;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\n        vOceanWpos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <project_vertex>', '#include <project_vertex>\n        vOceanWpos = (modelMatrix * vec4(transformed, 1.0)).xyz + vec3(uOrigin.x, 0.0, uOrigin.y);');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 uSky;
@@ -145,6 +152,7 @@ uniform sampler2D uCoast;
 uniform sampler2D uCoastD;
 uniform sampler2D uRipple;
 uniform float uTime;
+uniform vec2 uOrigin;
 varying vec3 vOceanWpos;
 mat2 rrot(float a){ float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }`)
       // RIPPLES: the ripple picture at four sizes, each turned a different odd angle so they never line up in a grid;
@@ -152,7 +160,7 @@ mat2 rrot(float a){ float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec2 wp = vOceanWpos.xz;
-          float camD = distance(vOceanWpos, cameraPosition);
+          float camD = distance(vOceanWpos, cameraPosition + vec3(uOrigin.x, 0.0, uOrigin.y));
           float farFade = 1.0 - smoothstep(300.0, 2600.0, camD);
           float nearAmp = 1.0 - smoothstep(3.0, 55.0, camD);
           vec3 rn = vec3(0.0);
@@ -170,7 +178,7 @@ mat2 rrot(float a){ float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }`)
           bool inDetail = dUv.x > 0.0 && dUv.x < 1.0 && dUv.y > 0.0 && dUv.y < 1.0;
           float enc = inDetail ? texture2D(uCoastD, dUv).r : texture2D(uCoast, vOceanWpos.xz / ${pics.islandSize.toFixed(1)} + 0.5).r;
           float ground = -8.0 + enc * 10.0;
-          float camDist = distance(vOceanWpos, cameraPosition);
+          float camDist = distance(vOceanWpos, cameraPosition + vec3(uOrigin.x, 0.0, uOrigin.y));
           float f = clamp((camDist - 350.0) / 2650.0, 0.0, 1.0);
           float hiddenG = mix(-0.45, -2.8, f);
           float visibleG = mix(-0.9, -5.5, f);
@@ -208,6 +216,7 @@ mat2 rrot(float a){ float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }`)
   mesh.renderOrder = -1;
   return {
     mesh,
+    origin: uOrigin.value,
     update(seconds, camera) {
       uTime.value += seconds;
       mesh.position.set(camera.position.x, WATER_Y, camera.position.z);
