@@ -23,7 +23,7 @@ import { MOWER_KINDS, mowerKind, type MowerKind } from './specs';
 import { applyLevels, mowerStats, type MowerStats } from './upgrades';
 
 export { HANDLE_REACH, type GripSpec, MowerModel } from './model';
-export { MOWER_KINDS, mowerKind, kimberlyCanUse, type MowerKind } from './specs';
+export { MOWER_KINDS, mowerKind, kimberlyCanUse, isWalkBehind, PREFERS_RIDING_WEEK, type MowerKind } from './specs';
 export { LocalSaveStore, MemorySaveStore, MemoryWallet } from './mocks';
 export { shedStandIn } from './shed';
 export type { MowerStats } from './upgrades';

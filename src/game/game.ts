@@ -31,7 +31,7 @@ import { plantStreet, type Street } from './grass/demo';
 import { createEconomy, type Economy } from './economy/economy';
 import type { EconomyPrompt } from './economy/jobs';
 import { ECONOMY_CONTROLS } from './ui/economyUi';
-import { createMowerShop, kimberlyCanUse, shedStandIn, HANDLE_REACH, type MowerModel, type MowerShop } from './mowers';
+import { createMowerShop, kimberlyCanUse, isWalkBehind, PREFERS_RIDING_WEEK, shedStandIn, HANDLE_REACH, type MowerModel, type MowerShop } from './mowers';
 
 /** You can take hold of the mower within this far of its handle (metres). */
 const REACH = 1.4;
@@ -150,10 +150,14 @@ export class Game {
     if (this.prompt === 'KNOCK' && this.knock) { this.economy.act(this.knock); return; }
     if (this.prompt === this.shop.promptWord) { if (this.shop.isOpen) this.shop.close(); else this.shop.open(); return; }
     if (this.mower.pushedBy) { this.letGo(); return; }
-    // Kimberly's weeks (GAME_DESIGN.md 3: push mowers until about 20 weeks, riding 20-28, Cloud Nine 28-36, none past 36)
+    // Kimberly's weeks (Joshua, 2026-11-28: any mower until 28 weeks, riding preferred from 22, the Cloud Nine to 36)
     if (s.who === 'kimberly' && !kimberlyCanUse(this.mower.kind, this.player.kimberlyWeek)) {
       this.notice(`Kimberly: "Not at ${Math.floor(this.player.kimberlyWeek)} weeks! Mark, your turn 😅"`);
       return;
+    }
+    // (from 22 weeks she would rather ride: she still will push one, and says so)
+    if (s.who === 'kimberly' && this.player.kimberlyWeek >= PREFERS_RIDING_WEEK && isWalkBehind(this.mower.kind)) {
+      this.notice(`Kimberly: "${Math.floor(this.player.kimberlyWeek)} weeks… I'd rather be riding one of these days 😅"`);
     }
     this.mower.pushedBy = s.who;
     this.player.setLoad(s.who, { topPace: this.mower.kind.topPace, effort: this.mower.kind.effort });

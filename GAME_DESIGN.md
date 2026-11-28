@@ -20,8 +20,9 @@ you play idle.
 - **Kimberly's pregnancy** (one baby, Hope; twins later perhaps): off by default; on, the belly runs from 0 % to 130 % at
   full term (week 40), back to 20 % after the birth with a slow postpartum shrink over a few game weeks; milk from 30 %
   belly, full at 130 %. Quests and the story move her belly; Settings has the GDM-style control.
-- **Field work while pregnant**: push mowers until about 20 weeks; riding mowers 20–28; the **Cloud Nine** air-conditioned
-  mower 28–36; she chooses to stop field work at 36 weeks and works inside until the birth at 40.
+- **Field work while pregnant** (Joshua, 2026-11-28): she can use any mower until 28 weeks, but prefers riding from 22
+  (the stand-on counts as riding); the **Cloud Nine** air-conditioned mower to 36; the robot and the biggest mowers
+  are late game; she chooses to stop field work at 36 weeks and works inside until the birth at 40.
 - The one not played gets on with their day (GDM's mind, renamed and given lawn work).
 
 ## 4. The world

@@ -27,7 +27,7 @@ check(MOWER_KINDS.every((k) => prices[k.id] === k.price), 'prices as approved (G
 
 // ---- her weeks ----
 const reel = mowerKind('reel'), tractor = mowerKind('tractor'), cloud = mowerKind('cloudNine'), robot = mowerKind('robot');
-check(kimberlyCanUse(reel, 0) && kimberlyCanUse(reel, 19.9) && !kimberlyCanUse(reel, 20), 'push mowers until 20 weeks');
+check(kimberlyCanUse(reel, 0) && kimberlyCanUse(reel, 27.9) && !kimberlyCanUse(reel, 28), 'any mower until 28 weeks (Joshua 2026-11-28)');
 check(kimberlyCanUse(tractor, 5) && kimberlyCanUse(tractor, 27) && !kimberlyCanUse(tractor, 28), 'riding until 28');
 check(kimberlyCanUse(cloud, 35) && !kimberlyCanUse(cloud, 36), 'Cloud Nine until 36');
 check(kimberlyCanUse(robot, 38), 'the robot is not field work');

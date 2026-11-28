@@ -19,11 +19,11 @@
 //              tractor does about 5.5 mph (2.5 m/s), a zero-turn about 10 mph (4.5 m/s). 0: as fast as you push it.
 //   effort     how hard it is on the body, as game.ts and player.ts use it today: a MULTIPLIER on walking's effort
 //              (1.6 = 60 % harder than walking; sitting on a mower is lighter than walking: under 1).
-//   pregnancy  Joshua's plan (GAME_DESIGN.md 3): push mowers until about 20 weeks; riding mowers 20 to 28; the Cloud
-//              Nine (air-conditioned cab) 28 to 36; "she chooses to stop field work at 36 weeks". So:
+//   pregnancy  Joshua's plan (GAME_DESIGN.md 3, updated 2026-11-28): any mower until 28 weeks, riding preferred from
+//              22; the Cloud Nine (air-conditioned cab) to 36; "she chooses to stop field work at 36 weeks". So:
 //                pregnantUntilWeek  the HARD stop: from this week on she won't use it (the shop and game.ts check it);
-//                pregnantFromWeek   the week it BECOMES her mower (her push mower days end at 20, so riding mowers are
-//                                   hers from 20, the Cloud Nine from 28). It is not a lower gate: not pregnant, or
+//                pregnantFromWeek   the week it BECOMES her mower (riding mowers are hers from 22, the Cloud Nine
+//                                   from 28). It is not a lower gate: not pregnant, or
 //                                   early on, she can use any of them. (See `kimberlyCanUse`.)
 // ============================================================================
 import type { MowerKindSpec } from '../contracts';
@@ -44,9 +44,14 @@ export interface MowerKind extends MowerKindSpec {
 
 /** Kimberly stops all field work from this week (Joshua: "she chooses to stop field work at 36 weeks"). */
 export const FIELD_WORK_STOPS_WEEK = 36;
-/** Pushed mowers: until this week (Joshua: "push mowers off around 20 weeks"). */
-export const PUSH_UNTIL_WEEK = 20;
-/** Riding mowers: her mowers from 20 until 28 weeks. */
+/**
+ * Joshua, 2026-11-28: "she can use all mowers pregnant or not… just prefers riding after 22 weeks", and "she was set
+ * to 28 weeks but can still keep mowing until 36 weeks with the nice lawn mower" (the Cloud Nine). So from 22 weeks
+ * riding mowers are HER mowers (she says so if she takes a push one); every mower but the Cloud Nine (and the robot)
+ * is hers until 28 weeks; the Cloud Nine until 36, when field work stops.
+ */
+export const PREFERS_RIDING_WEEK = 22;
+/** Every mower but the Cloud Nine: until this week (push and stand-on included: the stand-on counts as riding). */
 export const RIDING_UNTIL_WEEK = 28;
 
 /**
@@ -56,52 +61,52 @@ export const RIDING_UNTIL_WEEK = 28;
 export const MOWER_KINDS: readonly MowerKind[] = [
   {
     id: 'reel', name: 'Reel push mower', price: 0, style: 'push', power: 'manual',
-    cutWidth: 0.45, topPace: 2, topSpeed: 0, effort: 1.6, pregnantFromWeek: 0, pregnantUntilWeek: PUSH_UNTIL_WEEK,
+    cutWidth: 0.45, topPace: 2, topSpeed: 0, effort: 1.6, pregnantFromWeek: 0, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'The shed\'s old one. Quiet, no fuel, hard work.', hasModel: true, lateGame: false,
   },
   {
     // (a 14" plastic-deck electric: light, so easier than the reel mower, but the narrowest cut, and a cord to drag)
     id: 'corded', name: 'Corded electric', price: 500, style: 'push', power: 'corded',
-    cutWidth: 0.36, topPace: 2.2, topSpeed: 0, effort: 1.35, pregnantFromWeek: 0, pregnantUntilWeek: PUSH_UNTIL_WEEK,
+    cutWidth: 0.36, topPace: 2.2, topSpeed: 0, effort: 1.35, pregnantFromWeek: 0, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'Light and easy, but it needs a socket and a cord.', hasModel: true, lateGame: false,
   },
   {
     // (the classic 21" steel-deck petrol mower with a pull cord and a grass bag: heavier, but the engine does the cutting)
     id: 'gasPush', name: 'Gas push mower', price: 1000, style: 'push', power: 'gas',
-    cutWidth: 0.53, topPace: 2.3, topSpeed: 0, effort: 1.45, pregnantFromWeek: 0, pregnantUntilWeek: PUSH_UNTIL_WEEK,
+    cutWidth: 0.53, topPace: 2.3, topSpeed: 0, effort: 1.45, pregnantFromWeek: 0, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'A 21" deck and a pull-start engine. A real cut.', hasModel: true, lateGame: false,
   },
   {
     // (the same 21" deck, but its wheels drive: you walk behind it rather than shove it)
     id: 'selfPropelled', name: 'Self-propelled', price: 2000, style: 'selfPropelled', power: 'gas',
-    cutWidth: 0.53, topPace: 2.8, topSpeed: 1.5, effort: 1.1, pregnantFromWeek: 0, pregnantUntilWeek: PUSH_UNTIL_WEEK,
+    cutWidth: 0.53, topPace: 2.8, topSpeed: 1.5, effort: 1.1, pregnantFromWeek: 0, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'Its wheels drive. You just steer and walk.', hasModel: true, lateGame: false,
   },
   {
     id: 'cordless', name: 'Cordless', price: 3500, style: 'selfPropelled', power: 'battery',
-    cutWidth: 0.53, topPace: 2.8, topSpeed: 1.5, effort: 1.05, pregnantFromWeek: 0, pregnantUntilWeek: PUSH_UNTIL_WEEK,
+    cutWidth: 0.53, topPace: 2.8, topSpeed: 1.5, effort: 1.05, pregnantFromWeek: 0, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'Battery, self-propelled, quiet. No cord, no fuel.', hasModel: false, lateGame: false,
   },
   {
     // (a 36" commercial hydro walk-behind: the pros' mower before they ride)
     id: 'wideWalk', name: 'Wide commercial walk-behind', price: 6000, style: 'selfPropelled', power: 'gas',
-    cutWidth: 0.91, topPace: 3, topSpeed: 2, effort: 1.15, pregnantFromWeek: 0, pregnantUntilWeek: PUSH_UNTIL_WEEK,
+    cutWidth: 0.91, topPace: 3, topSpeed: 2, effort: 1.15, pregnantFromWeek: 0, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'A 36" deck that drives itself. Built for big lawns.', hasModel: false, lateGame: false,
   },
   {
     id: 'tractor', name: 'Lawn tractor', price: 10000, style: 'riding', power: 'gas',
-    cutWidth: 1.07, topPace: 1, topSpeed: 2.5, effort: 0.6, pregnantFromWeek: PUSH_UNTIL_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
+    cutWidth: 1.07, topPace: 1, topSpeed: 2.5, effort: 0.6, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'The first one you sit on. A 42" deck.', hasModel: false, lateGame: false,
   },
   {
     id: 'zeroTurn', name: 'Zero-turn', price: 20000, style: 'riding', power: 'gas',
-    cutWidth: 1.32, topPace: 1, topSpeed: 4.5, effort: 0.65, pregnantFromWeek: PUSH_UNTIL_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
+    cutWidth: 1.32, topPace: 1, topSpeed: 4.5, effort: 0.65, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'Turns on the spot. A 52" deck, 10 mph.', hasModel: false, lateGame: false,
   },
   {
     // (standing on a platform: the pros' favourite; counted with the riding mowers for her weeks: ask Joshua)
     id: 'standOn', name: 'Stand-on', price: 35000, style: 'standOn', power: 'gas',
-    cutWidth: 1.37, topPace: 1, topSpeed: 4.5, effort: 0.8, pregnantFromWeek: PUSH_UNTIL_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
+    cutWidth: 1.37, topPace: 1, topSpeed: 4.5, effort: 0.8, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'Ride it standing. A 54" deck, quick on and off.', hasModel: false, lateGame: false,
   },
   {
@@ -112,7 +117,7 @@ export const MOWER_KINDS: readonly MowerKind[] = [
   },
   {
     id: 'zeroTurn72', name: '72" zero-turn', price: 80000, style: 'riding', power: 'gas',
-    cutWidth: 1.83, topPace: 1, topSpeed: 5, effort: 0.65, pregnantFromWeek: PUSH_UNTIL_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
+    cutWidth: 1.83, topPace: 1, topSpeed: 5, effort: 0.65, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'The biggest zero-turn. Parks and fields.', hasModel: false, lateGame: true,
   },
   {
@@ -124,7 +129,7 @@ export const MOWER_KINDS: readonly MowerKind[] = [
   {
     // (a tractor towing three folding decks, 15 feet across: sports fields, the airport's verges)
     id: 'batwing', name: 'Batwing tractor', price: 150000, style: 'tractor', power: 'gas',
-    cutWidth: 4.6, topPace: 1, topSpeed: 5, effort: 0.55, pregnantFromWeek: PUSH_UNTIL_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
+    cutWidth: 4.6, topPace: 1, topSpeed: 5, effort: 0.55, pregnantFromWeek: PREFERS_RIDING_WEEK, pregnantUntilWeek: RIDING_UNTIL_WEEK,
     blurb: 'Three folding decks, 15 feet wide. Whole fields.', hasModel: false, lateGame: true,
   },
 ];
