@@ -117,6 +117,12 @@ Each has: what it owns, what it builds, what it reuses, and "done when". Order i
 - **Staff**: hired workers with skills, levels, pay, happiness, training (a few hand-written, the rest generated),
   each crew going to its jobs on its own — the idle game.
 - *Done when*: switch to Kimberly and Mark finishes the lawn he started, in neat stripes, by himself.
+- **Status (2026-11-28, `stream/mind`)**: built and self-tested, not yet wired in. `src/mind/` has GDM's mind copied and
+  given lawn work, the mowing planner (`mowPlan.ts`: laps round the edge and the beds, stripes along the long side,
+  diagonals on odd weeks), the path follower (`follow.ts`: pure pursuit, the mower turned on the spot at stripe ends)
+  and `createCompanion` (`companion.ts`). `src/mind/selftest.ts` (run with esbuild + node, as the mowers' one) checks
+  coverage ≥ 97 % on a rectangle, an L and a lawn with a bed, mow vs rest by stamina, Kimberly's weeks, and Mark
+  finishing a lawn he started by himself. The integrator wires it (Player `steer`/`put`, game.ts, main.ts).
 
 ### G. Town life — `src/world/people/` (Anthill Airways' crowd approach)
 - Neighbours walking, kids, dogs; cars and trucks on the roads; customers who come out to pay or chat; Garrett
