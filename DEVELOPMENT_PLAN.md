@@ -153,6 +153,12 @@ freezes, postpartum, performance passes.
 
 ## 7. Joshua's decisions (2026-11-28)
 
+*Later the same day (Phase 2):* the couple's personalities as F guessed (Mark very hard-working and active; Kimberly
+neat, affectionate, social): "Yes". Away on another job: "Depends on the job… maybe some are 1 person and other are 2
+person jobs. You can select who you take or play as, but can alternate between them anytime." → jobs will say how many
+people they need; you pick who goes; the one at home keeps on with their day (F); swap any time.
+
+
 1. Plan approved.
 2. Phase 1 starts with streams **A, B, D and E** at once.
 3. **The couple's own lawn is the tutorial** (unpaid), at their home near the water, before mowing for the neighbours.

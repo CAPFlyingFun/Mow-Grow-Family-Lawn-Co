@@ -151,6 +151,7 @@ export class PhoneUi {
     this.mapBox.hidden = tab !== 'map';
     this.shown = '';
     this.dirty = true;
+    if (this.panel.hidden) this.setOpen(true); // (as it says: the phone is opened too)
   }
 
   /** C's roads, when they are made (the map draws them; WAY THERE routes along them). */

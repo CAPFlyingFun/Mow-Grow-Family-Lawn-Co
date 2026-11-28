@@ -8,7 +8,8 @@
    ============================================================================ */
 
 .gd-hud .mg-drive {
-  position: absolute; top: calc(var(--safe-top) + 64px); left: calc(var(--safe-left) + 12px);
+  /* (top middle, under the yard banner: at the top left it sat over the vitals card, v0.10.0 preview) */
+  position: absolute; top: calc(var(--safe-top) + 92px); left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px;
   padding: 6px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--navy);
   color: var(--text); font-size: 13px; font-weight: 700; white-space: nowrap;
