@@ -80,7 +80,7 @@ export interface HouseSpec {
 export interface Fence { readonly a: P2; readonly b: P2; readonly kind: 'wood' | 'hedge'; readonly color: string }
 
 /** A small plant in a bed (drawn as a low shrub or a flower clump): world metres, its size and colour. */
-export interface Plant { readonly x: number; readonly z: number; readonly size: number; readonly color: string; readonly tall: boolean }
+export interface Plant { readonly x: number; readonly z: number; readonly size: number; readonly color: string; readonly tall: boolean; readonly flower: boolean }
 
 /** A tree's spot (for stream E): its trunk, and the mulch ring left round it in the lawn. */
 export interface TreeSpot { readonly x: number; readonly z: number; readonly ring: number; readonly trunk: number }
@@ -334,7 +334,7 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
       const x = rng.range(xmin, xmax), z = rng.range(zmin, zmax);
       if (!inside(bed, x, z) || edgeDistance(bed, x, z) < 0.25) continue;
       const flower = rng.chance(0.35), [wx, wz] = W2([x, z]);
-      plants.push({ x: wx, z: wz, size: rng.range(0.35, 0.7), color: flower ? rng.pick(FLOWERS) : rng.pick(GREENS), tall: !flower && rng.chance(0.3) });
+      plants.push({ x: wx, z: wz, size: rng.range(0.35, 0.7), color: flower ? rng.pick(FLOWERS) : rng.pick(GREENS), tall: !flower && rng.chance(0.3), flower });
       k++;
     }
   }

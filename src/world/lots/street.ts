@@ -18,11 +18,12 @@
 //   home nearest   the couple's lot nearer the water than any other lot (the brief: "the one nearest the water")
 //   no overlaps    lots on the inside of a bend must not run into each other
 // A rule broken costs a lot of score, so the winner breaks none if any street can; the rest is flatness. The water
-// is found once, on a 4 m grid round the home (`WaterMap`: the ground at or below 0.3 m), and how far each spot is
+// is found once, on a 5 m grid 1.2 km across round the home (`WaterMap`: the ground at or below 0.3 m), and how far each spot is
 // from it is worked out for the whole grid at once (a "chamfer distance transform": two sweeps over the grid, each
 // cell taking its neighbours' distance plus the step), so each street's lots just look theirs up.
 //
-// It costs about 600,000 ground readings, once, when the game opens (tens of milliseconds).
+// It costs about 150,000 ground readings, once, when the game opens (every street first judged roughly, 9 heights a
+// lot; the best 24 again closely, 49 a lot): some tens of milliseconds.
 // ============================================================================
 import type { LotKind } from '../../game/contracts';
 import { Rng } from './rng';
@@ -134,7 +135,7 @@ export class WaterMap {
       d[k] = v;
     }
   }
-  /** Metres from (x, z) to the nearest water (to the grid's 4 m). */
+  /** Metres from (x, z) to the nearest water (to the grid's step). */
   at(x: number, z: number): number {
     const i = Math.min(this.n - 1, Math.max(0, Math.round((x - this.x0) / this.step)));
     const j = Math.min(this.n - 1, Math.max(0, Math.round((z - this.z0) / this.step)));
@@ -143,7 +144,7 @@ export class WaterMap {
 }
 
 /** One street tried: its points and its lots. */
-interface Tried { centre: P2[]; heading: number[]; lots: LotFrame[]; length: number }
+interface Tried { centre: P2[]; heading: number[]; lots: LotFrame[]; length: number; bend: number }
 
 /** Lay one street out: from its start, heading `h0`, bending by `bend` radians a metre, the home on side `homeSide`. */
 function layout(list: Slot[], h0: number, bend: number, homeSide: 1 | -1, home: { x: number; z: number }): Tried {
@@ -174,7 +175,7 @@ function layout(list: Slot[], h0: number, bend: number, homeSide: 1 | -1, home: 
     const p = at(along[k]);
     const nh = p.h + side * Math.PI / 2; // (straight out from the road, to this side)
     const off = FRONT_OFFSET + sl.depth / 2;
-    return { kind: sl.kind, width: sl.width, depth: sl.depth, side, s: along[k], cx: p.x + Math.sin(nh) * off, cz: p.z + Math.cos(nh) * off, yaw: nh + Math.PI };
+    return { kind: sl.kind, width: sl.width, depth: sl.depth, side, s: along[k], cx: p.x + Math.sin(nh) * off, cz: p.z + Math.cos(nh) * off, yaw: Math.atan2(-Math.sin(nh), -Math.cos(nh)) }; // (facing back the other way: nh + 180°, kept within ±180°)
   });
   // moved so that the home spot (in the home lot's front lawn) is right on the home lot spot
   const h = lots[0], spot = lotToWorld(h, HOME_SPOT_LOCAL.x, h.depth / 2 - HOME_SPOT_LOCAL.fromFront);
@@ -183,7 +184,7 @@ function layout(list: Slot[], h0: number, bend: number, homeSide: 1 | -1, home: 
     centre: cx.map((x, i) => [x + dx, cz[i] + dz] as P2),
     heading: hd,
     lots: lots.map((l) => ({ ...l, cx: l.cx + dx, cz: l.cz + dz })),
-    length,
+    length, bend,
   };
 }
 
@@ -206,8 +207,8 @@ function lotsOverlap(a: LotFrame, b: LotFrame): boolean {
  * lot can be dead level and still have a 0.5 m drainage ditch across it, which a house on posts and a lawn don't mind,
  * but a 6 % tilt they do.
  */
-function lie(f: LotFrame, ground: (x: number, z: number) => number): { low: number; tilt: number; bumps: number } {
-  const N = 6, hs: number[] = [], xs: number[] = [], zs: number[] = [];
+function lie(f: LotFrame, ground: (x: number, z: number) => number, N: number): { low: number; tilt: number; bumps: number } {
+  const hs: number[] = [], xs: number[] = [], zs: number[] = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const lx = (i / N - 0.5) * f.width, lz = (j / N - 0.5) * f.depth;
     const [x, z] = lotToWorld(f, lx, lz);
@@ -226,13 +227,13 @@ function lie(f: LotFrame, ground: (x: number, z: number) => number): { low: numb
 }
 
 /** Score a street (lower is better) and say which rules it breaks. */
-function judge(t: Tried, ground: (x: number, z: number) => number, water: WaterMap): { score: number; problems: string[] } {
+function judge(t: Tried, ground: (x: number, z: number) => number, water: WaterMap, N: number): { score: number; problems: string[] } {
   let score = 0;
   const problems: string[] = [];
   const BROKEN = 1000;
   // the lots: dry, not tilted, and as smooth as can be
   t.lots.forEach((f, k) => {
-    const g = lie(f, ground);
+    const g = lie(f, ground, N);
     score += g.bumps + g.tilt * 20;
     if (g.low < MIN_HEIGHT) { score += BROKEN + (MIN_HEIGHT - g.low) * 100; problems.push(`lot ${k} (${f.kind}) dips to ${g.low.toFixed(2)} m`); }
     if (g.tilt > MAX_SLOPE) { score += BROKEN + (g.tilt - MAX_SLOPE) * 1000; problems.push(`lot ${k} (${f.kind}) tilts ${(g.tilt * 100).toFixed(1)} %`); }
@@ -276,13 +277,20 @@ function judge(t: Tried, ground: (x: number, z: number) => number, water: WaterM
  */
 export function planStreet(ground: (x: number, z: number) => number, home: { x: number; z: number }, seed: number): StreetPlan {
   const list = slots(new Rng(seed).fork(1));
-  const water = new WaterMap(ground, home.x - 700, home.z - 700, 1400, 4);
-  let best: (Tried & { score: number; problems: string[] }) | null = null;
+  const water = new WaterMap(ground, home.x - 600, home.z - 600, 1200, 5);
+  // (first every street roughly, 9 heights a lot; then the best few again closely, 49 a lot: the same winner, far
+  //  fewer ground readings)
+  const tried: Array<Tried & { score: number }> = [];
   // (the bends: straight, or bending 1° every 21 m either way: about 10° over the whole street, "gently curved")
   for (const bend of [0, 1 / 1200, -1 / 1200]) for (const homeSide of [1, -1] as const) for (let deg = 0; deg < 360; deg += 5) {
     const t = layout(list, (deg * Math.PI) / 180, bend, homeSide, home);
-    const j = judge(t, ground, water);
-    const score = j.score + Math.abs(bend) * 1200 * 0.3; // (a straight street wins a tie)
+    tried.push({ ...t, score: judge(t, ground, water, 2).score + Math.abs(bend) * 1200 * 0.3 }); // (a straight street wins a tie)
+  }
+  tried.sort((a, b) => a.score - b.score);
+  let best: (Tried & { score: number; problems: string[] }) | null = null;
+  for (const t of tried.slice(0, 24)) {
+    const j = judge(t, ground, water, 6);
+    const score = j.score + Math.abs(t.bend) * 1200 * 0.3;
     if (!best || score < best.score) best = { ...t, score, problems: j.problems };
   }
   const b = best!;
