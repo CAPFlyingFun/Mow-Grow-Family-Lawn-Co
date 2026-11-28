@@ -127,6 +127,26 @@ async function start() {
     etaEl.textContent = got > 0 ? `${mb(rate)} MB/s · ${left < 1 ? 'almost done' : `about ${Math.ceil(left)} s left`}` : 'Connecting…';
   };
   dl = new Download(paint);
+  // A TICKING CLOCK AND A STALL CHECK (Joshua, 2026-11-27: the card sat still at "Loading Kimberly… 11.5 / 77.4 MB"
+  // on LTE, and there was no telling a weak signal from a stuck game). Twice a second while loading: the time so far
+  // (if it stops counting, the game itself is stuck: tell Claude what it said), the card repainted (the speed and the
+  // time left keep falling while nothing arrives), and after STALL_SECONDS with nothing new arriving, a note and a
+  // 🔄 Try again button (reloads: what already arrived is kept on the phone and comes back at once).
+  const STALL_SECONDS = 20;
+  const clockEl = document.getElementById('loadClock')!, retryBtn = document.getElementById('loadRetry')!;
+  retryBtn.addEventListener('click', () => location.reload());
+  let lastGot = -1, lastNew = performance.now();
+  const ticker = window.setInterval(() => {
+    if (document.getElementById('loading')!.classList.contains('done')) { clearInterval(ticker); return; }
+    paint();
+    const charIn = Math.min(charDone + (current ? Math.min(charSeen, __LOAD_BYTES__[current]) : 0), charTotal);
+    const got = dl.received + charIn, now = performance.now();
+    if (got !== lastGot) { lastGot = got; lastNew = now; }
+    const secs = Math.floor((now - t0) / 1000), quiet = (now - lastNew) / 1000;
+    clockEl.textContent = `⏱️ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` +
+      (quiet >= STALL_SECONDS ? ` · nothing new for ${Math.floor(quiet)} s: weak signal?` : '');
+    retryBtn.classList.toggle('hidden', quiet < STALL_SECONDS);
+  }, 500);
   // (the browser's record of each file it fetched: the couple's files, as each one finishes)
   try {
     new PerformanceObserver((list) => {

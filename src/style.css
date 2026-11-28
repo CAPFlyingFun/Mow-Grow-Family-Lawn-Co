@@ -75,3 +75,6 @@ button { touch-action: manipulation; }
 body:not(.flying) .fly-only { display: none !important; }
 /* the readout and the vitals panel, stacked on the left */
 .hud-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
+/* the loading card's ticking clock and its Try again button (shown when nothing has arrived for a while) */
+.load-clock { opacity: .6; }
+.load-retry { margin-top: 10px; }

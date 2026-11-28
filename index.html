@@ -27,6 +27,9 @@
         <div class="load-bar"><i id="loadFill"></i></div>
         <div id="loadSize" class="load-line">Starting…</div>
         <div id="loadEta" class="load-line"></div>
+        <!-- (the clock keeps ticking while it loads: if it stops, the game itself is stuck, not the signal) -->
+        <div id="loadClock" class="load-line load-clock"></div>
+        <button id="loadRetry" class="chip load-retry hidden">🔄 Try again</button>
       </div>
     </div>
 
