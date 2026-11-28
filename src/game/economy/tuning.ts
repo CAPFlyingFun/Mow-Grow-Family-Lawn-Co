@@ -63,6 +63,8 @@ export const TUNING = {
     /** Score needed for 2, 3, 4 and 5 stars (below the first: 1 star). */
     stars: [0.3, 0.5, 0.7, 0.86] as readonly number[],
   },
+  /** What is paid of the price, by stars (Joshua, 2026-11-28: poor work pays less; missing = all of it). */
+  payShare: { 1: 0.6, 2: 0.85, 3: 1, 4: 1, 5: 1 } as Readonly<Record<number, number>>,
   /** Tip, as a share of the price, by stars (brief: 0 % at 3★ up to 25 % at 5★). */
   tipShare: { 1: 0, 2: 0, 3: 0, 4: 0.12, 5: 0.25 } as Readonly<Record<number, number>>,
 

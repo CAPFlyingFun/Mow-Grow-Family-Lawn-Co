@@ -13,7 +13,7 @@ import { LocalSaveStore, memoryStorage, OLD_SAVE_KEY, SAVE_KEY } from '../core/s
 import { GameClock, hawaiiHour, timeText } from '../core/clock';
 import { createEconomy } from './economy';
 import { MOCK_LOTS, MockLawnPatch } from './mocks';
-import { gradeJob, knockChance, starsFor, tipFor } from './quality';
+import { gradeJob, knockChance, payFor, starsFor, tipFor } from './quality';
 import { jobListLines, cardText } from '../ui/economyUi';
 import { TUNING, priceFor } from './tuning';
 import type { JobResult } from './jobs';
@@ -58,6 +58,7 @@ function check(what: string, ok: boolean, more = ''): void {
   check('tips: 0 at 3★, 25 % at 5★', tipFor(27, 3) === 0 && tipFor(27, 5) === 7);
   check('knock chance: 60 % new, better with a good name', knockChance(null) === 0.6 && knockChance(5) > 0.75 && knockChance(1) >= TUNING.knock.minChance);
   check('price: $0.20 a m² + $5', priceFor(108) === 27);
+  check('poor work pays less: 60 % at 1★, 85 % at 2★, all from 3★', payFor(100, 1) === 60 && payFor(100, 2) === 85 && payFor(100, 3) === 100);
 }
 
 // ---- a short game ----
@@ -136,7 +137,38 @@ function mow(g: ReturnType<typeof open>, lotId: string, seconds: number, to = 0.
   // a week passes: due again
   g.eco.skip(TUNING.repeatHours);
   play(g.eco, 1);
-  check('a week on: the Akanas are due again', g.eco.jobs.view('akana')?.state === 'due' && notices.some((n) => /due again/.test(n)));
+  check('a week on: the Akanas are an OFFER', g.eco.jobs.view('akana')?.state === 'offer' && notices.some((n) => /accept it in|offers in/.test(n)));
+  check('the home lawn needs no accepting', g.eco.jobs.view('home')?.state === 'due');
+  // mowing an offer not accepted earns nothing
+  const m0 = g.eco.wallet.money, n0 = done.length;
+  g.patches.get('akana')!.setCut(0); play(g.eco, 1);
+  mow(g, 'akana', 100, 0.99);
+  check('mowing it unbooked: nothing paid, still an offer', g.eco.wallet.money === m0 && done.length === n0 && g.eco.jobs.view('akana')?.booked === false);
+  // accepted: paid
+  g.patches.get('akana')!.setCut(0); play(g.eco, 1);
+  check('ACCEPT books it', g.eco.jobs.accept('akana') && g.eco.jobs.view('akana')?.state === 'due');
+  play(g.eco, 1);
+  mow(g, 'akana', 150, 0.99);
+  check('booked and mown: paid', g.eco.wallet.money > m0 && done.at(-1)?.lotId === 'akana');
+  // Mrs. Lee: decline costs this week only
+  const rep0 = g.eco.jobs.reputation, leeDue = g.eco.jobs.view('lee')!.dueAt;
+  check('Mrs. Lee is an offer too', g.eco.jobs.view('lee')?.state === 'offer');
+  check('DECLINE: next offer a week on, reputation kept', g.eco.jobs.decline('lee') && g.eco.jobs.view('lee')?.state === 'done'
+    && g.eco.jobs.view('lee')!.dueAt === leeDue + TUNING.repeatHours && g.eco.jobs.reputation === rep0);
+  // an offer left a whole week lapses to the next week's
+  g.eco.skip(TUNING.repeatHours * 2 + 1);
+  play(g.eco, 1);
+  const lee2 = g.eco.jobs.view('lee')!;
+  check('an offer left a week: the next week\'s offer instead', lee2.state === 'offer' && g.eco.clock.hours - lee2.dueAt < TUNING.repeatHours);
+  // a poor job pays less (a slow one with damage)
+  g.eco.jobs.accept('lee');
+  const leeP = g.patches.get('lee')!; leeP.stripeScore = 0.1; leeP.setCut(0); play(g.eco, 1);
+  play(g.eco, 2, (t) => leeP.setCut(t / 20));
+  g.eco.recordDamage('lee', 'a flower bed'); play(g.eco, 4); g.eco.recordDamage('lee', 'a pot'); play(g.eco, 4); g.eco.recordDamage('lee', 'the hose');
+  mow(g, 'lee', 1500, 0.951);
+  const poor = done.at(-1)!;
+  check('a poor job pays less, and the card says so', poor.grade.stars <= 2 && poor.pay < poor.price && /of \$/.test(cardText(poor).lines.join(' ')), `${poor.grade.stars}★ $${poor.pay} of $${poor.price}`);
+  if (poor.dropped) g.eco.jobs.knock('lee'); // (they may stop booking: dropChance; knocked again later in a real game)
 
   // closed and opened again, 3 real hours later
   const money = g.eco.wallet.money, hours = g.eco.clock.hours;
@@ -144,10 +176,10 @@ function mow(g: ReturnType<typeof open>, lotId: string, seconds: number, to = 0.
   realNow += 3 * 3600_000;
   g = open();
   check('reopened: money kept', g.eco.wallet.money === money);
-  check('reopened: customers kept', g.eco.jobs.view('akana')?.state === 'due' && g.eco.jobs.view('lee')?.jobs === 1 && g.eco.jobs.tutorial.done);
+  check('reopened: customers kept', g.eco.jobs.view('akana')?.jobs === 2 && g.eco.jobs.view('lee')?.jobs === 2 && g.eco.jobs.tutorial.done);
   check('reopened: 3 real hours away in Fast = 180 game hours', !!g.eco.away && Math.abs(g.eco.clock.hours - hours - 180) < 0.01, notices.at(-1));
   check('reopened: not carried from v0.8 again', !(g.save as LocalSaveStore).migratedFromV1);
-  check('the lawn mown earlier has grown back (mownAgo)', g.patches.get('lee')!.cutShare < 0.05);
+  check('the lawn mown earlier has grown back (mownAgo)', g.patches.get('akana')!.cutShare < 0.05);
 
   // a broken save
   storage.data[SAVE_KEY] = '{not json';

@@ -3,9 +3,17 @@
 //
 // Every lot on the street (D's `LotProvider`, contracts.ts `Lot`) has one customer record. A record goes:
 //
-//   prospect ──knock (yes)──▶ due ──first cut──▶ in progress ──95 % mown──▶ done (graded, paid) ──a week──▶ due ...
-//       ▲   └─knock (no): "try again tomorrow"                                          │
-//       └────────────── a poor job: they may stop booking you (TUNING.dropChance) ◀─────┘
+//   prospect ──knock (yes)──▶ due ──first cut──▶ in progress ──95 % mown──▶ done (graded, paid) ──a week──▶ offer
+//       ▲   └─knock (no): "try again tomorrow"   ▲                                  │                        │
+//       │                                        └──────────── ACCEPT ◀─────────────┼────────────────────────┤
+//       │                                                                  DECLINE (or left a week): next week's offer
+//       └────────────── a poor job: they may stop booking you (TUNING.dropChance) ◀─┘
+//
+// JOBS ARE OFFERS (Joshua, 2026-11-28): when a customer's lawn comes due again it is an OFFER in the 📋 list, to ACCEPT
+// or DECLINE. Only an accepted job pays: mowing a lawn not booked earns nothing ("not booked"). Declining, or leaving
+// an offer a whole week, costs nothing but that week's income: the next offer comes the week after, and the reputation
+// is not touched. There is no penalty for a lawn left late once accepted. A neighbour just won at the door has said yes
+// already: their first job is booked at once. The couple's own lawn is never an offer (always booked).
 //
 // THE TUTORIAL (Joshua, 2026-11-28: "the couple's own lawn is the tutorial", unpaid, before the neighbours): the lot of
 // kind 'home' is a customer from the start and due at once. Until it has been mown once, no neighbour can be knocked.
@@ -31,9 +39,10 @@
 
 import type { Clock, LawnPatch, Lot, SaveStore, Wallet } from '../contracts';
 import { TUNING, priceFor } from './tuning';
-import { gradeJob, knockChance, reputation, starText, tipFor, type Grade } from './quality';
+import { gradeJob, knockChance, payFor, reputation, starText, tipFor, type Grade } from './quality';
 
-export type JobState = 'prospect' | 'due' | 'inProgress' | 'done';
+/** prospect: not a customer · offer: due, waiting for ACCEPT · due: booked, not started · inProgress · done: until next week. */
+export type JobState = 'prospect' | 'offer' | 'due' | 'inProgress' | 'done';
 
 /** What the job list shows of one customer. */
 export interface CustomerView {
@@ -51,6 +60,10 @@ export interface CustomerView {
   readonly progress: number;
   /** Lawns handed in for it (no lawns: it cannot be mown yet). */
   readonly mowable: boolean;
+  /** Lawn area, m² (shown on an offer). */
+  readonly area: number;
+  /** Mowing it now would be paid for (or is the couple's own): false shows "not booked". */
+  readonly booked: boolean;
 }
 
 /** A finished job (for the job-done card). */
@@ -59,7 +72,9 @@ export interface JobResult {
   readonly owner: string;
   readonly isHome: boolean;
   readonly grade: Grade;
+  /** The full price, and what was paid of it (less for 1★ and 2★: TUNING.payShare). 0 for the couple's own. */
   readonly price: number;
+  readonly pay: number;
   readonly tip: number;
   readonly seconds: number;
   readonly damage: number;
@@ -74,6 +89,8 @@ export type KnockResult = 'won' | 'refused' | 'tomorrow' | 'notYet' | 'already';
 
 interface CustomerSave {
   won: boolean;
+  /** This due date's job was accepted (the couple's own always is). */
+  accepted: boolean;
   dueAt: number;
   lastDoneAt: number | null;
   lastStars: number | null;
@@ -158,7 +175,7 @@ export class Jobs {
       for (const [id, c] of this.customers) {
         const s = kept[id];
         c.rec = s ? { ...fresh(c.lot, o.clock.hours), ...s } : fresh(c.lot, o.clock.hours);
-        if (c.lot.kind === 'home') c.rec.won = true;
+        if (c.lot.kind === 'home') { c.rec.won = true; c.rec.accepted = true; }
         c.run = null; c.baseline = null; c.last = null;
       }
     });
@@ -175,15 +192,17 @@ export class Jobs {
   private stateOf(c: Customer): JobState {
     if (!c.rec.won) return 'prospect';
     if (c.run) return 'inProgress';
-    return this.o.clock.hours >= c.rec.dueAt ? 'due' : 'done';
+    if (this.o.clock.hours < c.rec.dueAt) return 'done';
+    return c.rec.accepted ? 'due' : 'offer';
   }
 
   /** Every lot, customers first (in progress, then due soonest, then done), then the prospects. */
   list(): CustomerView[] {
-    const order: Record<JobState, number> = { inProgress: 0, due: 1, done: 2, prospect: 3 };
+    const order: Record<JobState, number> = { inProgress: 0, due: 1, offer: 2, done: 3, prospect: 4 };
     return [...this.customers.values()].map((c): CustomerView => ({
       lotId: c.lot.id, owner: c.lot.owner, isHome: c.lot.kind === 'home', price: c.price, state: this.stateOf(c),
       dueAt: c.rec.dueAt, lastStars: c.rec.lastStars, jobs: c.rec.jobs, progress: c.cov, mowable: c.patches.length > 0,
+      area: Math.round(c.areas || c.lot.lawnArea), booked: c.rec.won && c.rec.accepted && this.o.clock.hours >= c.rec.dueAt,
     })).sort((a, b) => order[a.state] - order[b.state] || a.dueAt - b.dueAt || (a.isHome ? -1 : b.isHome ? 1 : 0));
   }
 
@@ -228,14 +247,50 @@ export class Jobs {
     let changed = false;
     const nowDue: Customer[] = [];
     for (const c of this.customers.values()) {
+      this.expire(c);
       if (c.patches.length) this.watch(c, step);
       const now = this.stateOf(c);
-      if (c.last === 'done' && now === 'due') nowDue.push(c);
+      if (c.last === 'done' && (now === 'due' || now === 'offer')) nowDue.push(c);
       if (c.last !== now) { changed = true; c.last = now; }
     }
-    if (nowDue.length === 1) this.o.notice(`🌱 ${lawnOf(nowDue[0].lot)} is due again`);
-    else if (nowDue.length > 1) this.o.notice(`🌱 ${nowDue.length} lawns are due again (📋)`);
+    if (nowDue.length === 1) {
+      const c = nowDue[0];
+      this.o.notice(c.lot.kind === 'home' ? '🌱 Your own lawn is due again'
+        : `📋 ${c.lot.owner} would like their lawn mowed ($${c.price}): accept it in 📋`);
+    } else if (nowDue.length > 1) this.o.notice(`📋 ${nowDue.length} lawns are due: see the offers in 📋`);
     if (changed) this.changed();
+  }
+
+  /** An offer left a whole week lapses: the next one is the week after (no other cost: Joshua, 2026-11-28). */
+  private expire(c: Customer): void {
+    if (!c.rec.won || c.rec.accepted || c.run) return;
+    const late = this.o.clock.hours - c.rec.dueAt;
+    if (late >= TUNING.repeatHours) c.rec.dueAt += Math.floor(late / TUNING.repeatHours) * TUNING.repeatHours;
+  }
+
+  // ---------------------------------------------------------------------------------------------- offers
+
+  /** ACCEPT an offer: the job is booked (mowing it now pays). */
+  accept(lotId: string): boolean {
+    const c = this.customers.get(lotId);
+    if (!c || this.stateOf(c) !== 'offer') return false;
+    c.rec.accepted = true;
+    c.baseline = null; // (the job starts with the next cut from here)
+    this.o.notice(`✅ Booked: ${lawnOf(c.lot)}, $${c.price}`);
+    this.o.save.dirty();
+    this.changed();
+    return true;
+  }
+
+  /** DECLINE an offer: no job this week; the next offer comes the week after. Nothing else is lost. */
+  decline(lotId: string): boolean {
+    const c = this.customers.get(lotId);
+    if (!c || this.stateOf(c) !== 'offer') return false;
+    c.rec.dueAt += TUNING.repeatHours;
+    this.o.notice(`👋 Not this week: ${possessive(c.lot.owner)} next offer comes in a week`);
+    this.o.save.dirty();
+    this.changed();
+    return true;
   }
 
   private coverage(c: Customer): number {
@@ -278,7 +333,8 @@ export class Jobs {
     c.rec.dueAt = now + TUNING.repeatHours;
     c.rec.lastStars = grade.stars;
     c.rec.jobs++;
-    let tip = 0, dropped = false;
+    c.rec.accepted = isHome; // (next week's job is an offer again: the couple's own needs none)
+    let tip = 0, pay = 0, dropped = false;
     if (isHome) {
       const first = !this.tutorialDone;
       this.tutorialDone = true;
@@ -286,8 +342,9 @@ export class Jobs {
         ? `🏡 Your own lawn looks great (${starText(grade.stars)})! Now knock on the neighbours' doors 🚪`
         : `🏡 Your own lawn is done (${starText(grade.stars)})`);
     } else {
+      pay = payFor(c.price, grade.stars);
       tip = tipFor(c.price, grade.stars);
-      this.o.wallet.earn(c.price + tip, `${possessive(c.lot.owner)} lawn ${starText(grade.stars)}${tip ? ` (+$${tip} tip)` : ''}`);
+      this.o.wallet.earn(pay + tip, `${possessive(c.lot.owner)} lawn ${starText(grade.stars)}${pay < c.price ? ` (paid $${pay} of $${c.price})` : ''}${tip ? ` (+$${tip} tip)` : ''}`);
       this.recent.push(grade.stars);
       if (this.recent.length > RECENT_KEPT) this.recent.splice(0, this.recent.length - RECENT_KEPT);
       const drop = TUNING.dropChance[grade.stars] ?? 0;
@@ -298,7 +355,7 @@ export class Jobs {
       }
     }
     this.o.save.dirty();
-    const result: JobResult = { lotId: c.lot.id, owner: c.lot.owner, isHome, grade, price: isHome ? 0 : c.price, tip, seconds: r.seconds, damage: r.damage, dropped };
+    const result: JobResult = { lotId: c.lot.id, owner: c.lot.owner, isHome, grade, price: isHome ? 0 : c.price, pay, tip, seconds: r.seconds, damage: r.damage, dropped };
     for (const fn of this.finishedListeners) fn(result);
     if (dropped) this.o.notice(`😕 ${c.lot.owner} ${plural(c.lot.owner) ? "weren't" : "wasn't"} happy and won't book again. Knock another day to win them back.`);
     this.changed();
@@ -346,10 +403,11 @@ export class Jobs {
     if (c.rec.knockFailDay === this.o.clock.day) { this.o.notice(`🚪 Nobody's answering at ${possessive(who)}. Try again tomorrow.`); return 'tomorrow'; }
     if (this.random() < knockChance(this.reputation)) {
       c.rec.won = true;
+      c.rec.accepted = true; // (they said yes at the door: the first job is booked)
       c.rec.dueAt = this.o.clock.hours; // (due now: their first mow)
       c.rec.knockFailDay = null;
       c.baseline = null;
-      this.o.notice(`🤝 ${who} said yes! Weekly mowing, $${c.price} a visit (📋)`);
+      this.o.notice(`🤝 ${who} said yes! First mow booked, $${c.price} (📋)`);
       this.o.save.dirty();
       this.changed();
       return 'won';
@@ -366,7 +424,7 @@ export class Jobs {
 
 /** A new record: the home lot is a customer due at once; a neighbour is a prospect. */
 function fresh(lot: Lot, now: number): CustomerSave {
-  return { won: lot.kind === 'home', dueAt: now, lastDoneAt: null, lastStars: null, jobs: 0, knockFailDay: null };
+  return { won: lot.kind === 'home', accepted: lot.kind === 'home', dueAt: now, lastDoneAt: null, lastStars: null, jobs: 0, knockFailDay: null };
 }
 
 /** "your own lawn", "the Akanas' lawn". */

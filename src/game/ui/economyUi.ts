@@ -1,9 +1,10 @@
 // ============================================================================
 // economyUi.ts: THE BUSINESS ON SCREEN, in GDM's look (economy.css): four pieces inside GDM's HUD.
 //
-//   📋 button   opens and shuts the job list. A gold dot on it counts the lawns due now.
-//   job list    today's lawns: whose, what they pay, their stars last time, and where each stands (due now, being
-//               mown 40 %, done until Day 8). The couple's own lawn first while it is the tutorial; how many doors are
+//   📋 button   opens and shuts the job list. A gold dot on it counts the OFFERS waiting for an answer.
+//   job list    the OFFERS first (Joshua, 2026-11-28: jobs are offers you accept or decline): whose, what they pay, how
+//               big, their stars last time, and ACCEPT / DECLINE. Then the booked lawns and where each stands (booked,
+//               being mown 40 %, done until Day 8). The couple's own lawn first while it is the tutorial; how many doors are
 //               left to knock on; their reputation; the latest money in and out (the wallet's ledger).
 //   clock       the day and time ("Day 1 · 7:05 am"), beside the money, with the clock's mode as a sign
 //               (⏩ Fast, ☕ Relaxed, 🌺 Real Hawaiʻi time).
@@ -102,7 +103,7 @@ export class EconomyUi {
     const ct = `${MODE_SIGN[this.clock.mode]} ${this.clock.text}`;
     if (ct !== this.shownClock) { this.shownClock = ct; this.clockEl.textContent = ct; }
     const views = this.jobs.list();
-    const due = views.filter((v) => v.state === 'due' || v.state === 'inProgress').length;
+    const due = views.filter((v) => v.state === 'offer').length;
     const dt_ = due ? String(due) : '';
     if (dt_ !== this.shownDot) { this.shownDot = dt_; this.dot.textContent = dt_; this.dot.hidden = !due; }
     this.listDirty = false;
@@ -125,6 +126,16 @@ export class EconomyUi {
       make('b', '', r).textContent = row.owner;
       make('span', 'mg-price', r).textContent = row.price;
       make('span', 'mg-state', r).textContent = row.status;
+      if (row.state === 'offer') {
+        // (ACCEPT books it; DECLINE lets this week go, nothing else lost: jobs.ts)
+        const act = make('div', 'mg-offer', r);
+        const yes = make('button', 'mg-pill is-yes', act) as HTMLButtonElement;
+        yes.type = 'button'; yes.textContent = 'ACCEPT';
+        const no = make('button', 'mg-pill', act) as HTMLButtonElement;
+        no.type = 'button'; no.textContent = 'DECLINE';
+        tapButton(yes, () => this.jobs.accept(row.lotId));
+        tapButton(no, () => this.jobs.decline(row.lotId));
+      }
     }
     if (lines.footer) make('small', 'mg-note', b).textContent = lines.footer;
     if (ledger.length) {
@@ -160,7 +171,7 @@ export const MODE_SIGN: Record<ClockMode, string> = { fast: '⏩', relaxed: '☕
 export interface JobListLines {
   title: string;
   hint: string;
-  rows: { owner: string; price: string; status: string; state: string }[];
+  rows: { lotId: string; owner: string; price: string; status: string; state: string }[];
   footer: string;
 }
 
@@ -176,13 +187,14 @@ export function jobListLines(views: readonly CustomerView[], clock: Clock, tutor
     const last = v.lastStars !== null ? ` · ${starText(v.lastStars)} last time` : '';
     let status: string;
     if (v.state === 'inProgress') status = `🟢 being mown · ${Math.floor(v.progress * 100)}%`;
-    else if (v.state === 'due') status = `${Math.floor(v.dueAt / 24) < today ? '⏰ overdue' : '🌱 due today'}${last}`;
+    else if (v.state === 'offer') status = `📋 offer · ${v.area} m²${last}`;
+    else if (v.state === 'due') status = `${v.isHome ? '🌱 due' : '✅ booked: mow it any time'}${last}`;
     else {
       const d = Math.floor(v.dueAt / 24);
       status = `✓ done · next ${d === today ? 'later today' : d === today + 1 ? 'tomorrow' : `Day ${d + 1}`}${last}`;
     }
     if (!v.mowable && v.state !== 'done') status += ' · (no lawn here yet)';
-    rows.push({ owner: v.isHome ? '🏡 Your own lawn' : v.owner, price: v.isHome ? 'free' : `$${v.price}`, status, state: v.state });
+    rows.push({ lotId: v.lotId, owner: v.isHome ? '🏡 Your own lawn' : v.owner, price: v.isHome ? 'free' : `$${v.price}`, status, state: v.state });
   }
   const prospects = views.filter((v) => v.state === 'prospect').length;
   const hint = !tutorialDone
@@ -201,8 +213,10 @@ export function cardText(r: JobResult): { who: string; stars: string; pay: strin
   return {
     who: r.isHome ? '🏡 Your own lawn' : r.owner,
     stars: starText(g.stars),
-    pay: r.isHome ? 'well done!' : r.tip ? `$${r.price} + $${r.tip} tip` : `$${r.price}`,
+    pay: r.isHome ? 'well done!' : `$${r.pay}${r.tip ? ` + $${r.tip} tip` : ''}`,
     lines: [
+      // (poor work pays less: say so, and of what)
+      ...(r.pay < r.price ? [`Paid $${r.pay} of $${r.price}: ${r.grade.stars === 1 ? 'a poor' : 'an untidy'} job pays less`] : []),
       `Coverage ${pct(g.coverage)} · Stripes ${pct(g.stripes)} · Speed ${pct(g.speed)} · Care ${pct(g.care)}`,
       `${minutes(r.seconds)} (about ${minutes(g.expectedSeconds)} expected)${r.damage ? ` · ${r.damage} damaged` : ''}`,
       ...(r.dropped ? ['😕 They won\'t book again for now'] : []),
