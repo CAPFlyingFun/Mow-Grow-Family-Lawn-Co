@@ -85,6 +85,8 @@ export interface Lot {
   readonly trees?: ReadonlyArray<{ readonly x: number; readonly z: number; readonly ring: number; readonly trunk: number }>;
   /** Where nothing may grow (world rings: the house, porch, steps, carport, driveway, a little bigger): E keeps off. */
   readonly keepClear?: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
+  /** What nobody walks through, as whole shapes (world quads; D): the house's body, porch, lanai, carport. */
+  readonly solids?: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
   /** Its fences and hedge rows as lines (world; D), so E's hedges never grow on top of one. */
   readonly fences?: ReadonlyArray<{ readonly a: readonly [number, number]; readonly b: readonly [number, number] }>;
 }

@@ -111,6 +111,12 @@ export interface LotDetail extends Lot {
    * them). E's planting keeps off these (grass/demo.ts `keepOff`).
    */
   readonly keepClear: readonly Pts[];
+  /**
+   * WHAT NOBODY WALKS THROUGH, AS WHOLE SHAPES (world, closed quads; v0.10.8): the house's body, porch, lanai and
+   * carport. Joshua's iPhone, 2026-11-28: Kimberly "stuck in the house now, and walked through the garage": only the
+   * body's walls were circles, so the porch deck, the lanai and the carport could be walked into.
+   */
+  readonly solids: readonly Pts[];
 }
 
 /** What a lot is to be (from neighbourhood.ts). */
@@ -357,6 +363,9 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
     clearBoxes.push({ x0: doorX - land, x1: doorX + land, z0: stepsFrom, z1: stepsFrom + PAD_HOUSE + spec.steps });
   } else clearBoxes.push(body);
   if (drive) clearBoxes.push(drive);
+  const solids: Pts[] = (kind !== 'park' ? [body, porch, lanai, carport] : [body])
+    .filter((b): b is Box => !!b)
+    .map((b) => toWorld([[b.x0, b.z0], [b.x1, b.z0], [b.x1, b.z1], [b.x0, b.z1]]));
   const keepClear: Pts[] = clearBoxes.map((b) => {
     const x0 = b.x0 - KEEP_CLEAR, x1 = b.x1 + KEEP_CLEAR, z0 = b.z0 - KEEP_CLEAR, z1 = b.z1 + KEEP_CLEAR;
     return toWorld([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
@@ -374,7 +383,7 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
     lawns, lawnArea, obstacles, trees: treeSpots,
     frame: f, ds, house, drive,
     soil: [...soilLocal, ...bedLocal].map(toWorld), mulch: mulchLocal.map(toWorld), stones: stonesLocal.map(toWorld),
-    plants, fences, mailbox, problems, keepClear,
+    plants, fences, mailbox, problems, keepClear, solids,
   };
 }
 

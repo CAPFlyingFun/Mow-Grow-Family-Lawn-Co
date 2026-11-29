@@ -513,9 +513,12 @@ function bush(near: boolean, seed: number, r: Region, leafTint: number, wide = 1
   const rand = rng(seed), m = new Mesher();
   const n = near ? 16 : 7;
   for (let k = 0; k < n; k++) {
-    const a = rand() * Math.PI * 2, e = rand() * 1.1;
+    // (v0.10.8: the leaves reach down to the ground. Before, they all faced level or up round a middle 0.42 of the
+    //  bush's height up, so its underside hung about a sixth of its height in the air: a 2.6 m bougainvillea at the
+    //  couple's fence floated 40 cm up, Joshua's iPhone, 2026-11-28)
+    const a = rand() * Math.PI * 2, e = rand() * 1.35 - 0.25;
     const nrm = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-    const at = new THREE.Vector3(0, 0.42, 0).addScaledVector(nrm, 0.22).multiply(new THREE.Vector3(wide, 1, wide));
+    const at = new THREE.Vector3(0, 0.36, 0).addScaledVector(nrm, 0.22).multiply(new THREE.Vector3(wide, 1, wide));
     card(m, at, nrm, new THREE.Vector3(0, 1, 0), 0.6, 0.55, r, tint(leafTint, 0.3, rand));
   }
   return m.build();

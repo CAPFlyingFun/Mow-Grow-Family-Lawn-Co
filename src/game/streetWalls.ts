@@ -18,12 +18,13 @@ const CELL = 4;
 
 export class StreetWalls implements Walls {
   private readonly cells = new Map<string, { x: number; z: number; r: number }[]>();
+  /** The house's body, porch, lanai and carport as whole shapes (D's `solids`), each with its edges' outward normals. */
+  private readonly solids: { pts: ReadonlyArray<readonly [number, number]>; n: [number, number][]; x0: number; x1: number; z0: number; z1: number }[] = [];
 
   constructor(lots: readonly Lot[]) {
     for (const lot of lots) for (const o of lot.obstacles) {
-      // (not the fences or hedge rows: v0.10.7, Joshua, 2026-11-28: "remove collision with fences". The couple got
-      //  caught in a fence line twice; now they walk through fences, still not through houses, posts, trunks or mailboxes)
-      if (onFence(lot, o.x, o.z)) continue;
+      // (fences and hedge rows block again, v0.10.8: Joshua, 2026-11-28, "Add collision back to the fence"; what got
+      //  her caught in them was her mind swinging her round the mower, which is being made a proper rig now)
       // (each circle filed in every cell its reach touches, so a step looks in one cell's list only)
       const reach = o.r + BODY;
       for (let cx = Math.floor((o.x - reach) / CELL); cx <= Math.floor((o.x + reach) / CELL); cx++) {
@@ -35,10 +36,47 @@ export class StreetWalls implements Walls {
         }
       }
     }
+    for (const lot of lots) for (const pts of lot.solids ?? []) {
+      // (each edge's outward normal: the ring may turn either way, so the side away from its middle)
+      let cx = 0, cz = 0;
+      for (const p of pts) { cx += p[0] / pts.length; cz += p[1] / pts.length; }
+      const n: [number, number][] = pts.map((a, i) => {
+        const b = pts[(i + 1) % pts.length], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez) || 1;
+        let nx = ez / l, nz = -ex / l;
+        if ((a[0] - cx) * nx + (a[1] - cz) * nz < 0) { nx = -nx; nz = -nz; }
+        return [nx, nz];
+      });
+      const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+      this.solids.push({ pts, n, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+    }
+  }
+
+  /** How far, and which way, (x, z) must go to be BODY clear of this convex shape; null when it already is. */
+  private penetration(sd: StreetWalls['solids'][number], x: number, z: number): [number, number] | null {
+    let best = Infinity, bx = 0, bz = 0;
+    for (let i = 0; i < sd.pts.length; i++) {
+      const [ax, az] = sd.pts[i], [nx, nz] = sd.n[i];
+      const d = (x - ax) * nx + (z - az) * nz; // (how far out past this edge)
+      if (d >= BODY) return null;              // (clear of one edge of a convex shape: clear of it)
+      const push = BODY - d;
+      if (push < best) { best = push; bx = nx * push; bz = nz * push; }
+    }
+    return [bx, bz];
   }
 
   move(x: number, z: number, stepX: number, stepZ: number, out: GroundPoint): GroundPoint {
     let nx = x + stepX, nz = z + stepZ;
+    // the house's solid parts first: out to the nearest edge, BODY clear of it (not if the step began inside: let
+    // them walk out, as with the circles below)
+    for (const sd of this.solids) {
+      if (nx < sd.x0 - BODY || nx > sd.x1 + BODY || nz < sd.z0 - BODY || nz > sd.z1 + BODY) continue;
+      const pen = this.penetration(sd, nx, nz);
+      if (!pen) continue;
+      // (already inside the house where the step began: nothing of it holds them, its walls included, so they can
+      //  always walk out)
+      if (this.penetration(sd, x, z)) { out.x = nx; out.z = nz; return out; }
+      nx += pen[0]; nz += pen[1];
+    }
     const list = this.cells.get(`${Math.floor(nx / CELL)},${Math.floor(nz / CELL)}`);
     if (list) {
       // twice round: pushed out of one circle can land in its neighbour along a wall (circles 0.8 m apart overlap)
@@ -62,14 +100,4 @@ export class StreetWalls implements Walls {
     out.x = nx; out.z = nz;
     return out;
   }
-}
-
-/** Is this circle one of the lot's fence or hedge-row posts (on one of D's fence lines)? */
-function onFence(lot: Lot, x: number, z: number): boolean {
-  for (const f of lot.fences ?? []) {
-    const ex = f.b[0] - f.a[0], ez = f.b[1] - f.a[1], l2 = ex * ex + ez * ez;
-    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - f.a[0]) * ex + (z - f.a[1]) * ez) / l2)) : 0;
-    if (Math.hypot(x - (f.a[0] + ex * t), z - (f.a[1] + ez * t)) < 0.05) return true;
-  }
-  return false;
 }
