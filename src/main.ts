@@ -588,8 +588,21 @@ async function start() {
     // (driving a riding mower or the pickup, the MOVE stick is its steering and throttle, not their legs: Phase 2)
     const driving = !flying && !!game?.crew.driving;
     game?.crew.setStick(flying ? 0 : controls.moveX, flying ? 0 : controls.moveY);
+    // 🔒 FIRST PERSON, LOCKED: THE MOVE STICK DRIVES THEM LIKE A CAR (v0.10.4; Joshua, 2026-11-28: "Left and Right
+    // moves the head left or right and the body follows so it feels like a car… forward and backwards also like Drive
+    // and Reverse", and "Look at how GDM does it… different % per body locations that has a nice turn and feel"). The
+    // stick's left and right is GDM's CAMERA stick, the same curve and speed: it turns their head, and GDM's body bands
+    // follow it (shoulders 80 %, belly 60 %, upper legs 40 %, feet 20 %: bodyTurn.ts); its forward and back walks them
+    // the way their head points NOW (Drive), or backs them up still facing it (Reverse, GDM's first person backing up).
+    // (Before, v0.8-0.10.3: the stick's "ahead" was kept from when it was pushed, while their head turned to the way
+    //  they went, so its left and right slid round: "doing weird stuff".)
+    const carLike = !flying && !driving && player.cameraLock && player.rig.mode === 'first';
+    const steer = carLike ? controls.moveX * Math.abs(controls.moveX) * LOOK_STICK_SPEED * dt : 0;
     player.update(dt, flying ? { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, paceCap: graphics.paceCap }
-      : { moveX: driving ? 0 : controls.moveX, moveY: driving ? 0 : controls.moveY, lookX, lookY, zoom, paceCap: graphics.paceCap }, couple.belly, couple.pregnant);
+      : {
+        moveX: driving || carLike ? 0 : controls.moveX, moveY: driving ? 0 : controls.moveY,
+        lookX: lookX + steer, lookY, zoom, paceCap: graphics.paceCap,
+      }, couple.belly, couple.pregnant);
     hud.setPace(player.paceName, player.paceRing);
     if (player.ready && player.both) companion?.update(dt, player.who); // (their mind: before the game reads the mower)
     if (player.ready) game?.update(dt, player.who, camera); // (the mower follows whoever pushes it, and cuts; the business; the street)

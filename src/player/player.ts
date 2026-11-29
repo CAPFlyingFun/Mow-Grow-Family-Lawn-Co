@@ -135,15 +135,12 @@ export class Player {
   /** Where their (hidden) guns are put down: kept, never drawn. */
   private readonly gunsPutAway = new THREE.Group();
   /**
-   * 🔒 FIRST PERSON CAMERA LOCK (Joshua, 2026-11-28: "as you move the joystick around to move, the head will lead
-   * following with the rest of the body and mower if holding on"). On: pushing the stick turns their HEAD toward that
-   * way (the stick taken from where the view looked as it was pushed), their body and the mower follow it, and the view
-   * goes with their head. Off: GDM's own first person (the view is where they look; the stick moves them across it).
-   * Standing, either way, a drag looks round. The 🔒 button: GDM's AUTO / MANUAL rail button, in first person (main.ts).
+   * 🔒 FIRST PERSON CAMERA LOCK (Joshua, 2026-11-28). On: the MOVE stick drives them like a car (v0.10.4: main.ts
+   * turns its left and right into the camera stick's turn of their head, and walks them ahead or back by its forward
+   * and back; here it is GDM's own first person). Off: GDM's own first person with the stick moving them across the
+   * view. The 🔒 button: GDM's AUTO / MANUAL rail button, in first person (main.ts).
    */
   cameraLock = true;
-  /** Where the view looked when the stick was pushed (the stick's own "ahead" while it stays pushed), or null. */
-  private lockAhead: number | null = null;
   /** Seconds since the camera was last dragged (BACK_BEHIND_AFTER). */
   private sinceLook = 0;
   /** The stick's way last frame (to tell a turn right round: GDM's `turnedBack`, a pace lost). */
@@ -411,9 +408,7 @@ export class Player {
       if (squatting) { k.squatLeft -= dt; if (k.squatLeft <= 0) { k.squatLeft = 0; k.vitals.relieve(k.squatBowels); } }
       k.pace.step(dt, squatting ? 0 : played ? push : auto ? 1 : 0, k.limits);
       // (the stick relative to the camera: up is away from it; first person, where they look)
-      const locked = played && rig.mode === 'first' && this.cameraLock;
-      if (locked) { if (push > 0) this.lockAhead ??= rig.yaw; else this.lockAhead = null; }
-      const ahead = locked && this.lockAhead !== null ? this.lockAhead : rig.mode === 'first' ? rig.yaw : rig.viewYaw;
+      const ahead = rig.mode === 'first' ? rig.yaw : rig.viewYaw;
       if (played && !drone && !squatting && !k.held) k.motion.update(dt, f.moveX, f.moveY, ahead, k.pace.speed);
       else if (auto && !squatting && !k.held) k.motion.update(dt, 0, 1, auto.heading, k.pace.speed); // (stick up, "ahead" = their way)
       else k.motion.update(dt, 0, 0, k.turn.base, 0);
@@ -425,21 +420,17 @@ export class Player {
       const ti = k.turnInput;
       // WHERE THEIR HEAD LOOKS (GDM main.ts `turnInput`):
       //   first person          where the camera looks (their head is the view)
-      //   first person, 🔒 and moving: as third person does (their head leads the way they go; the view follows it)
       //   third person standing  where the camera looks (GDM, aimed by hand: turn the camera and their head turns to it,
       //                          their shoulders, belly and legs following past their head's reach: Joshua, 2026-11-28)
       //   third person moving    nothing (their head leads the way they go: the body a tank, the camera its turret)
       const moving = k.motion.heading !== null;
-      const lockLead = locked && moving;
-      ti.view = played && !lockLead ? rig.mode : 'third';
+      ti.view = played ? rig.mode : 'third';
       ti.move = k.motion.heading;
-      ti.look = !played || drone ? null : lockLead ? null : rig.mode === 'first' ? rig.yaw : moving ? null : rig.yaw;
+      ti.look = !played || drone ? null : rig.mode === 'first' ? rig.yaw : moving ? null : rig.yaw;
       // (pushing a mower: their body stays square to it, their head alone turns: GDM's `grip`, as holding a rail)
       ti.grip = !!k.load;
       k.turn.step(dt, ti as TurnInput);
       if (k.held) k.turn.reset(k.held.yaw); // (riding: facing the way the machine faces)
-      // (🔒: the view goes with their head while the stick turns it)
-      if (lockLead) rig.yaw = k.turn.head;
       if (played && rig.mode === 'first') k.turn.headPitch = rig.pitch;
       if (k.held) { k.motion.x = k.held.x; k.motion.z = k.held.z; }
       const y = k.held ? k.held.y : this.ground(k.motion.x, k.motion.z);

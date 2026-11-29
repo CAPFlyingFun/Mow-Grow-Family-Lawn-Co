@@ -46,6 +46,9 @@ export function plantStreet(lots: readonly Lot[], ground: (x: number, z: number)
   const keepOff = (x: number, z: number) => {
     for (const p of patches) if (p.contains(x, z, 0.3)) return true;
     for (const lot of lots) for (const o of lot.obstacles) if (o.r >= 1 && (x - o.x) ** 2 + (z - o.z) ** 2 < o.r * o.r) return true;
+    // (and nothing in a house, on its porch or its steps, or on the driveway: D's `keepClear`, v0.10.4, Joshua:
+    //  "plants on the stairs?")
+    for (const lot of lots) for (const ring of lot.keepClear ?? []) if (inRing(ring, x, z)) return true;
     return false;
   };
   const flora = createFlora({ ground, keepOff });
@@ -84,4 +87,14 @@ export function demoStreet(ground: (x: number, z: number) => number, near?: { x:
   boxes.frustumCulled = false;
   street.group.add(boxes);
   return street;
+}
+
+/** Is (x, z) inside this closed ring (even-odd)? */
+function inRing(r: ReadonlyArray<readonly [number, number]>, x: number, z: number): boolean {
+  let hit = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, zi] = r[i], [xj, zj] = r[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+  }
+  return hit;
 }

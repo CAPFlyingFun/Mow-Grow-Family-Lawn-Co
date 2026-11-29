@@ -104,6 +104,13 @@ export interface LotDetail extends Lot {
   readonly mailbox: { readonly x: number; readonly z: number; readonly yaw: number; readonly color: string } | null;
   /** What is wrong with its lawns, if anything (rings.ts `lawnProblems`): empty when all is well. */
   readonly problems: readonly string[];
+  /**
+   * WHERE NOTHING MAY GROW (world, closed rings; v0.10.4): the house's body, porch, lanai, carport, the front door's
+   * steps and the driveway, each 0.4 m bigger all round. Joshua's iPhone, 2026-11-28: "plants on the stairs?" (E's
+   * plants kept off only circles of 1 m or more, and the steps had none: a clump planted by a lawn's corner landed on
+   * them). E's planting keeps off these (grass/demo.ts `keepOff`).
+   */
+  readonly keepClear: readonly Pts[];
 }
 
 /** What a lot is to be (from neighbourhood.ts). */
@@ -338,6 +345,22 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
       k++;
     }
   }
+  // where nothing may grow: the house's parts, the door's steps and the driveway, each KEEP_CLEAR bigger all round
+  const KEEP_CLEAR = 0.4;
+  const clearBoxes: Box[] = [];
+  if (kind !== 'park') {
+    clearBoxes.push(body);
+    if (porch) clearBoxes.push(porch);
+    if (lanai) clearBoxes.push(lanai);
+    if (carport) clearBoxes.push(carport);
+    const stepsFrom = zf + spec.porch;
+    clearBoxes.push({ x0: doorX - land, x1: doorX + land, z0: stepsFrom, z1: stepsFrom + PAD_HOUSE + spec.steps });
+  } else clearBoxes.push(body);
+  if (drive) clearBoxes.push(drive);
+  const keepClear: Pts[] = clearBoxes.map((b) => {
+    const x0 = b.x0 - KEEP_CLEAR, x1 = b.x1 + KEEP_CLEAR, z0 = b.z0 - KEEP_CLEAR, z1 = b.z1 + KEEP_CLEAR;
+    return toWorld([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+  });
   // where you arrive: the driveway's mouth at the road (the park: the middle of its front)
   const [ex, ez] = W2([hasDrive ? (xa + xb) / 2 : 0, D / 2 + VERGE]);
 
@@ -351,7 +374,7 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
     lawns, lawnArea, obstacles, trees: treeSpots,
     frame: f, ds, house, drive,
     soil: [...soilLocal, ...bedLocal].map(toWorld), mulch: mulchLocal.map(toWorld), stones: stonesLocal.map(toWorld),
-    plants, fences, mailbox, problems,
+    plants, fences, mailbox, problems, keepClear,
   };
 }
 
