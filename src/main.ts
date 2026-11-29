@@ -29,7 +29,7 @@ import { FlyCamera } from './camera/flyCamera';
 import { Controls } from '../vendor/gdm/src/input/controls';
 import { Hud } from '../vendor/gdm/src/ui/hud';
 import { loadHeroineSettings, skinOilyOf, type HeroineSettings } from '../vendor/gdm/src/heroine/heroineSettings';
-import { setTextureCaps } from '../vendor/gdm/src/core/textureSizes';
+import { remakeAllTextures, setTextureCaps } from '../vendor/gdm/src/core/textureSizes';
 import { keepLandscape, refitNow } from '../vendor/gdm/src/core/orientation';
 import { checkScreen } from '../vendor/gdm/src/core/screenFit';
 import { setRestart } from '../vendor/gdm/src/core/restart';
@@ -119,6 +119,12 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuff
 const pixelRatio = () => Math.min(devicePixelRatio, graphics.sharpness);
 renderer.setPixelRatio(pixelRatio());
 app.appendChild(renderer.domElement);
+// WHEN THE PHONE GIVES THE GRAPHICS BACK (v0.11.2; Joshua's iPhone, 2026-11-29: after GET UP from the rocking chair
+// "both characters went all black"): a phone short of graphics memory takes the page's graphics away and returns them,
+// and the bodies' pictures (decoded once, as ImageBitmaps) can come back empty, drawn black. GDM v0.2.188 makes every
+// such picture again from its file (the offline copy: nothing is downloaded); the game keeps running meanwhile.
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); console.warn('[graphics] lost (the phone took them back)'); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { console.info('[graphics] given back: pictures made again'); void remakeAllTextures(); });
 const scene = new THREE.Scene();
 /** Everything that has a place on the island (moved back by the floating origin while drawing: see the top). */
 const world = new THREE.Group();

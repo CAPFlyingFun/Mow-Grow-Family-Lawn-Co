@@ -96,6 +96,27 @@ export async function setTextureCaps(next: { character: number; world: number })
   console.info(`[textures] characters ${caps.character}, world ${caps.world}: ${made} pictures made again in ${((performance.now() - began) / 1000).toFixed(1)} s`);
 }
 
+/**
+ * THE PHONE TOOK THE GRAPHICS AWAY AND GAVE THEM BACK (a lost and restored WebGL context; v0.2.188). Joshua's iPhone,
+ * Mow & Grow, 2026-11-29: after getting up from a chair "both characters went all black". A phone short of graphics
+ * memory takes a page's graphics back and returns them; the 3D library then uploads every picture again from what it
+ * was given, and a picture handed over already decoded (an ImageBitmap, as every picture kept here is) can come back
+ * empty: drawn from, it is black (the CHARB room found the same on 2026-11-13: sarahlab/lostPictures.ts). So every
+ * picture kept to a size is made again from its file, at the size it is now, ONE AT A TIME (nothing is downloaded:
+ * the file is the phone's offline copy). Call it on the canvas's 'webglcontextrestored'.
+ */
+export async function remakeAllTextures(): Promise<number> {
+  const began = performance.now();
+  let made = 0;
+  for (const [texture, entry] of [...sized]) {
+    if (!sized.has(texture) || entry.remaking) continue;
+    entry.remaking = true;
+    try { await entry.remake(caps[entry.kind]); made++; } catch (error) { console.warn('[textures] a picture could not be made again', error); } finally { entry.remaking = false; }
+  }
+  console.info(`[textures] graphics restored: ${made} pictures made again in ${((performance.now() - began) / 1000).toFixed(1)} s`);
+  return made;
+}
+
 /** How many pictures are kept to a size now, of each kind (the full readout, test pages). */
 export function sizedCount(): Record<TextureKind, number> {
   const count: Record<TextureKind, number> = { character: 0, world: 0 };
