@@ -29,6 +29,7 @@ import type { Player } from '../player/player';
 import { addControls } from '../../vendor/gdm/src/ui/layoutEditor';
 import { createNeighbourhood, type Neighbourhood } from '../world/lots';
 import { StreetWalls } from './streetWalls';
+import { lotWalls } from '../mind';
 import { wireHome, type HomeWiring } from '../world/home/wire';
 import { createRoads, type Roads, type BakedRoads } from '../world/roads';
 import { plantStreet, type Street } from './grass/demo';
@@ -158,6 +159,7 @@ export class Game {
     const h = this.hood.home.spawn;
     this.crew = new MowerCrew({
       shop: this.shop, world, ground, player, notice, vehicles: this.vehicles,
+      rigWalls: lotWalls(this.hood.lots),
       socket: { x: h.x, y: ground(h.x, h.z) + 0.4, z: h.z },
       // its blade cuts what it swept, on any lawn under it
       cut: (x0, z0, x1, z1, width) => { for (const p of this.street.patches) if (p.contains(x1, z1, 1)) p.cut(x0, z0, x1, z1, width); },

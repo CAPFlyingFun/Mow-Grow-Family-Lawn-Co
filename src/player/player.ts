@@ -115,7 +115,7 @@ interface Kit {
    * THEIR MIND'S STICK (src/mind/companion.ts), for the one NOT played: walk the way `heading` (yaw) at `pace` (1 walk
    * .. 4 sprint), or stand (null). Read in `update` as the played one's stick is.
    */
-  auto: { heading: number; pace: number } | null;
+  auto: { heading: number; pace: number; face: number | null } | null;
   /** RESTING (the home: world/home/life.ts): sitting on the sofa or the toilet, or lying asleep in bed; their vitals
    *  recover as GDM's do seated or asleep (heroineVitals.ts `seated`, `asleep`). Null: up and about. */
   rest: 'seated' | 'asleep' | null;
@@ -262,9 +262,10 @@ export class Player {
 
   // ---- THE ONE NOT PLAYED, moved by their mind (src/mind/companion.ts: DEVELOPMENT_PLAN.md F) ----
   /** Walk them the way `heading` at `pace` (1 walk .. 4 sprint), or stand (null): their own pace builds to it. */
-  steer(who: Who, heading: number | null, pace: number): void {
+  /** The mind walks them: `heading` the way to go, `pace`, and `face` the way to keep facing (pulling a mower back). */
+  steer(who: Who, heading: number | null, pace: number, face: number | null = null): void {
     const k = this.kits[who];
-    if (k) k.auto = heading === null ? null : { heading, pace };
+    if (k) k.auto = heading === null ? null : { heading, pace, face };
   }
   /** Put them here facing `yaw`, at once (taking hold of a mower squarely; stepping round it as it turns on the spot). */
   put(who: Who, x: number, z: number, yaw: number): void {
@@ -456,6 +457,8 @@ export class Player {
       ti.look = !played || drone ? null : rig.mode === 'first' ? rig.yaw : moving ? null : rig.yaw;
       // (pushing a mower: their body stays square to it, their head alone turns: GDM's `grip`, as holding a rail)
       ti.grip = !!k.load;
+      // (their mind pulling a mower back: they keep facing it, stepping backwards: GDM's `hold`)
+      ti.hold = auto ? auto.face : null;
       k.turn.step(dt, ti as TurnInput);
       if (k.held) k.turn.reset(k.held.yaw); // (riding: facing the way the machine faces)
       if (played && rig.mode === 'first') k.turn.headPitch = rig.pitch;

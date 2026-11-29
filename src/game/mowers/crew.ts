@@ -20,6 +20,7 @@
 // Kimberly's weeks (Joshua, 2026-11-28; specs.ts `kimberlyCanUse`): any mower to 28 weeks; then powered push mowers when
 // needed and the Cloud Nine to 36, riding preferred from 30 (she says so on a walk-behind); no field work from 36.
 // ============================================================================
+import { newRigState, rigStart, rigStep, type RigState, type WallQuery } from '../../mind/rig';
 import * as THREE from 'three';
 import type { GripShape } from '@charb/actor/handGrip';
 import type { Hand, HeroineBody } from '../../../vendor/gdm/src/core/contracts';
@@ -52,6 +53,8 @@ export interface CrewPlayer {
 }
 
 export interface CrewOptions {
+  /** What the pushed mower's deck keeps clear of (stream F's walls, the same the mind mows by: v0.11.0). */
+  readonly rigWalls?: WallQuery;
   readonly shop: MowerShop;
   readonly world: THREE.Object3D;
   readonly ground: (x: number, z: number) => number;
@@ -93,6 +96,8 @@ export class MowerCrew {
   private readonly gB = new THREE.Vector3();
   private readonly at = { x: 0, z: 0 };
   private readonly pushAt = { x: 0, z: 0 };
+  /** Each one's push mower and them as one rig (stream F, src/mind/rig.ts): the mower trails their turn. */
+  private readonly rig: Record<Person, RigState> = { kimberly: newRigState(), mark: newRigState() };
 
   constructor(private readonly o: CrewOptions) {
     for (const who of PEOPLE) this.bringOut(who);
@@ -121,14 +126,22 @@ export class MowerCrew {
     // (swapped away from the one pushing: they KEEP HOLD now, and their mind pushes on (stream F, src/mind/companion.ts);
     //  swapped to someone still holding their mower: they push it on, as you play them)
     if (this.pushing && this.pushing !== played) this.pushing = '';
-    if (!this.pushing && this.out[played]?.model.pushedBy === played && !this.riders[played]) this.pushing = played;
+    if (!this.pushing && this.out[played]?.model.pushedBy === played && !this.riders[played]) {
+      this.pushing = played;
+      this.rig[played] = newRigState(); // (taken over from their mind: the rig starts again from where the mower is)
+    }
     // ---- a pushed mower: it rolls ahead of them, their hands on its grips, it cuts ----
     const pushed = this.pushing ? this.out[this.pushing]?.model : null;
     if (s && pushed && this.pushing === s.who && !pushed.carried) {
-      this.pushAt.x = s.x + Math.sin(s.yaw) * PUSH_REACH;
-      this.pushAt.z = s.z + Math.cos(s.yaw) * PUSH_REACH;
+      // THE MOWER TRAILS THEIR TURN, like a trailer (v0.11.0; Joshua, 2026-11-28: "think of it like a truck 🛻 and
+      // trailer"): its handle in their hands, it swings round behind their turn within 50°, never snapping to their
+      // body's way, and stops against a wall (stream F's rig.ts)
+      const st = this.rig[s.who];
+      if (!st.started) rigStart(st, s.x, s.z, s.yaw, pushed.yaw);
+      const r = rigStep(st, s.x, s.z, s.yaw, dt, pushed.kind.style === 'selfPropelled' ? 1.5 : 1.2, this.o.rigWalls);
+      this.pushAt.x = r.x; this.pushAt.z = r.z;
       pushed.clampToCord(this.pushAt);
-      pushed.place(this.pushAt.x, this.pushAt.z, s.yaw, this.o.ground(this.pushAt.x, this.pushAt.z));
+      pushed.place(this.pushAt.x, this.pushAt.z, r.yaw, this.o.ground(this.pushAt.x, this.pushAt.z));
       this.grip(s.who, pushed);
       this.o.cut(pushed.lastX, pushed.lastZ, this.pushAt.x, this.pushAt.z, pushed.kind.cutWidth);
       pushed.lastX = this.pushAt.x; pushed.lastZ = this.pushAt.z;
@@ -233,6 +246,7 @@ export class MowerCrew {
       case 'PUSH MOWER': {
         if (!mine || !this.mayUse(who, mine.model)) return true;
         this.pushing = who;
+        this.rig[who] = newRigState();
         this.o.player.setLoad(who, { topPace: mine.model.kind.topPace, effort: mine.model.kind.effort });
         mine.model.pushedBy = who;
         mine.model.lastX = mine.model.x; mine.model.lastZ = mine.model.z;
@@ -308,6 +322,7 @@ export class MowerCrew {
     const m = this.out[who]?.model;
     if (m) m.pushedBy = '';
     this.release(who);
+    this.rig[who] = newRigState();
     this.pushing = '';
   }
 

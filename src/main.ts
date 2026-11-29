@@ -42,7 +42,7 @@ import { restartGame } from '../vendor/gdm/src/core/restart';
 import { CAMERA_STYLES, CAMERA_STYLE_NAMES, type CameraStyle } from '../vendor/gdm/src/camera/cameraRig';
 import { Player } from './player/player';
 import { Game } from './game/game';
-import { createCompanion, needsFromReading, type Companion, type CompanionLawn } from './mind';
+import { createCompanion, lotWalls, needsFromReading, type Companion, type CompanionLawn } from './mind';
 import { VitalsPanel } from '../vendor/gdm/src/vitals/vitalsPanel';
 import { Download } from './core/download';
 import { createOcean } from './world/ocean';
@@ -459,7 +459,7 @@ async function start() {
   hud.topSlot().appendChild(vitalsPanel.element);
   // THE GAME ITSELF (game/game.ts): the neighbours' lawns near the home lot, the reel mower, pay and money
   game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), (label) => hud.setPrompt(label), document.getElementById('ui')!, bakedRoads);
-  companion = makeCompanion(game, player, ground);
+  companion = makeCompanion(game, player, ground, (t) => hud.showNotice(t));
   Object.assign((window as unknown as { mg: object }).mg, { game, player, economy: game.economy, setDetailLevel }); // (for testing in the browser's console)
 
   // ---- ⚙ SETTINGS: GDM'S OWN PANEL, FITTED TO THIS GAME (ui/settingsFit.ts), with our own rows in it ----
@@ -487,6 +487,9 @@ async function start() {
   fitted.world.note('How fast the business day runs: lawns grow and fall due by it, a week to need mowing again. Real follows the time in Hawaiʻi. Away from the game, time runs on (up to 8 hours of it). The body (hunger, sleep) keeps its own Game speed, below.');
   // MOW & GROW TESTS: the free camera, places to jump to, its speeds and walking
   fitted.tests.part('MOW & GROW TESTS');
+  // (the one not played's mowing, forced for testing: the skill level, or a pattern)
+  fitted.tests.choice('Mowing skill', [['Earned', 0], ['Level 1', 1], ['Level 4', 4], ['Level 7', 7], ['Level 10', 10]] as const, 0, (lv) => companion?.setSkillOverride('both', lv || null));
+  fitted.tests.choice('Mowing pattern', [['By skill', ''], ['Neat', 'neat'], ['Nearest grass', 'nearest'], ['Messy', 'messy']] as const, '', (m) => companion?.setModeOverride(m || null));
   const toggleFly = () => {
     if (!flying) {
       // the free camera starts where the player's camera is, looking the same way
@@ -704,7 +707,7 @@ start().catch((e) => {
  * THE COMPANION, wired to the game's parts (src/mind/companion.ts): the couple through Player, every lot's lawns (D's
  * outlines with E's grass, A's jobs saying which want mowing), the mower out (Phase 1: one, shared), the game clock.
  */
-function makeCompanion(game: Game, player: Player, ground: (x: number, z: number) => number): Companion {
+function makeCompanion(game: Game, player: Player, ground: (x: number, z: number) => number, notice: (t: string) => void): Companion {
   // (each lot's lawns: E made one patch per D outline, in the same order: grass/demo.ts `plantStreet`)
   const lawns: CompanionLawn[] = [];
   for (const lot of game.hood.lots) {
@@ -724,10 +727,13 @@ function makeCompanion(game: Game, player: Player, ground: (x: number, z: number
   const home = game.hood.home.spawn;
   // (the shade: beside each yard tree's mulch ring; and the porch, home)
   const shade = game.hood.lots.flatMap((l) => (l.trees ?? []).map((t) => ({ x: t.x + t.ring + 0.8, z: t.z })));
-  return createCompanion({
+  // (what the rig of person + mower must keep clear of: D's lots, the walls the mowing planner was tested on)
+  const walls = lotWalls(game.hood.lots);
+  const c = createCompanion({
     person: {
       where: (w) => player.whereOf(w),
-      steer: (w, heading, pace) => player.steer(w, heading, pace),
+      // (facing the mower while pulling it back: `face`)
+      steer: (w, heading, pace, face) => player.steer(w, heading, pace, face),
       put: (w, x, z, yaw) => player.put(w, x, z, yaw),
       setLoad: (w, load) => player.setLoad(w, load),
       needs: (w) => { const r = player.readingOf(w); return r ? needsFromReading(r) : null; },
@@ -743,5 +749,12 @@ function makeCompanion(game: Game, player: Player, ground: (x: number, z: number
     home, restSpots: [home, ...shade],
     hands: { hold: (w) => { const m = game.crew.mowerOf(w); if (m) game.crew.grip(w, m); }, release: (w) => game.crew.release(w) },
     say: (w, text) => console.info(`[mind] ${w}: ${text}`),
+    walls,
+    // (their mowing gets neater with every square metre: Joshua, 2026-11-28, "messy at first and it automatically gets
+    //  better the more you do it and level up")
+    levelUp: (_w, _lv, text) => notice(text),
+    dirty: () => game.economy.save.dirty(),
   });
+  game.economy.save.register('mind', () => c.save(), (d) => c.load(d));
+  return c;
 }
