@@ -43,6 +43,11 @@ export class StreetWalls implements Walls {
         for (const o of list) {
           const dx = nx - o.x, dz = nz - o.z, min = o.r + BODY, d2 = dx * dx + dz * dz;
           if (d2 >= min * min) continue;
+          // (ALREADY IN IT where the step began: let them walk out, never hold them there. v0.10.6, Joshua's iPhone:
+          //  Kimberly stuck in a fence line; set down inside one by their mind's turn of the mower, every step out
+          //  was pushed back in)
+          const sx = x - o.x, sz = z - o.z;
+          if (sx * sx + sz * sz < min * min && d2 >= sx * sx + sz * sz - 1e-6) continue;
           const d = Math.sqrt(d2);
           if (d < 1e-4) { nx = x; nz = z; continue; } // (dead centre: stay where they were)
           // out to the circle's edge, straight away from its middle: the step's sideways part is kept, so they slide

@@ -22,6 +22,8 @@ import { roadLabel, type RoadGraph } from './graph';
 import { buildNetwork, type StreetIn } from './network';
 import { nearR, NearBuilder, buildFar } from './roadMesh';
 import { detailChanges } from '../../core/detail';
+import { liftWithDistance } from '../groundLift';
+import { highGround } from '../lots/streetMesh';
 
 export interface RoadsOptions {
   /** The baked real roads (format.ts `loadBakedRoads`): null or left out = the stand-in Kūhiō Hwy for now. */
@@ -68,6 +70,8 @@ export function createRoads(ground: (x: number, z: number) => number, opts: Road
   const g = net.graph;
   const b = g.bounds;
   const ox = Math.round((b.x0 + b.x1) / 2), oz = Math.round((b.z0 + b.z1) / 2);
+  // (the roads stand on the highest of the ground a metre round each point: bumps between points poked through)
+  const roadGround = highGround(ground);
   const group = new THREE.Group();
   group.name = 'roads';
   group.position.set(ox, 0, oz);
@@ -75,6 +79,8 @@ export function createRoads(ground: (x: number, z: number) => number, opts: Road
   // ---- the materials: plain vertex-coloured Lambert, drawn a hair nearer than the ground (as D's street) ----
   const nearMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const farMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 });
+  // (the near roads lifted with distance from the camera, so the simpler ground further out never pokes through: v0.10.6)
+  liftWithDistance(nearMat, 'roads-near');
   // (the far mesh's "hole": a circle where the near mesh is, in the mesh's own metres: x, z and the radius)
   const cut = { value: new THREE.Vector3(0, 0, 0) };
   farMat.onBeforeCompile = (shader) => {
@@ -102,7 +108,7 @@ export function createRoads(ground: (x: number, z: number) => number, opts: Road
   let detailSeen = 0;
 
   const buildFarNow = () => {
-    const s = buildFar(g, ground, ox, oz);
+    const s = buildFar(g, roadGround, ox, oz);
     far.geometry.dispose();
     far.geometry = s.geometry();
     farTris = s.triangles;
@@ -117,7 +123,7 @@ export function createRoads(ground: (x: number, z: number) => number, opts: Road
   };
   const start = opts.start ?? (opts.streets?.[0]?.centre[0] ? { x: opts.streets[0].centre[0][0], z: opts.streets[0].centre[0][1] } : { x: ox, z: oz });
   const buildNearNow = (x: number, z: number) => {
-    const nb = new NearBuilder(g, ground, x, z, ox, oz);
+    const nb = new NearBuilder(g, roadGround, x, z, ox, oz);
     nb.step(Infinity);
     swapIn(nb);
   };
@@ -160,11 +166,11 @@ export function createRoads(ground: (x: number, z: number) => number, opts: Road
       if (!group.visible) return;
       // the next near mesh: carry on building it, or start one when the camera has moved on far enough
       // (the Detail setting changed: a near mesh of the new reach built from here, core/detail.ts)
-      if (detailSeen !== detailChanges()) { detailSeen = detailChanges(); building = new NearBuilder(g, ground, cx, cz, ox, oz); }
+      if (detailSeen !== detailChanges()) { detailSeen = detailChanges(); building = new NearBuilder(g, roadGround, cx, cz, ox, oz); }
       if (building) {
         if (building.step(budget)) { swapIn(building); building = null; }
       } else if (Math.hypot(cx - nearAt.x, cz - nearAt.z) > REBUILD) {
-        building = new NearBuilder(g, ground, cx, cz, ox, oz);
+        building = new NearBuilder(g, roadGround, cx, cz, ox, oz);
       }
     },
     refresh(): void {

@@ -88,8 +88,11 @@ export function buildStreet(plan: StreetPlan, lots: readonly LotDetail[], ground
 }
 
 /** THE ROAD: cross sections every 2 m along the centre line (verge, asphalt, verge), and the dashed centre line. */
-function road(m: Mesher, plan: StreetPlan, ground: (x: number, z: number) => number, ox: number, oz: number): void {
+function road(m: Mesher, plan: StreetPlan, groundTrue: (x: number, z: number) => number, ox: number, oz: number): void {
   m.frame(-ox, -oz, 0);
+  // (the road's points are 2 m apart, the ground's 1 m: a bump between two of them poked up through the asphalt, on
+  //  Joshua's iPhone, v0.10.6. So each point stands on the highest of the ground there and a metre round it)
+  const ground = highGround(groundTrue);
   // across: the verge's outer edge, the asphalt's edge, the asphalt's middle parts
   const across = [-FRONT_OFFSET, -ROAD_HALF, -ROAD_HALF / 2, 0, ROAD_HALF / 2, ROAD_HALF, FRONT_OFFSET];
   const row = (i: number): V3[] => {
@@ -163,4 +166,10 @@ function fence(m: Mesher, a: readonly [number, number], b: readonly [number, num
     const p = pt(i);
     m.box(p[0] - 0.05, p[0] + 0.05, p[1] - 0.1, p[1] + 1.0, p[2] - 0.05, p[2] + 0.05, color);
   }
+}
+
+/** The ground's height as the highest of it at (x, z) and a metre each way round: a road laid on it stays above every
+ *  bump between its points (exported: stream C's roads stand on it too). */
+export function highGround(ground: (x: number, z: number) => number): (x: number, z: number) => number {
+  return (x, z) => Math.max(ground(x, z), ground(x + 1, z), ground(x - 1, z), ground(x, z + 1), ground(x, z - 1));
 }

@@ -102,7 +102,8 @@ export class Game {
     if (this.roads.problems.length) console.warn('[roads]', this.roads.problems);
     if (this.roads.notes.length) console.info('[roads]', this.roads.notes);
     // ---- E: every lawn's grass, and the yards planted ----
-    this.street = plantStreet(this.hood.lots, ground);
+    // (nothing grows on a road or its edge: 1.5 m round it)
+    this.street = plantStreet(this.hood.lots, ground, (x, z) => this.roads.onRoad(x, z, 1.5));
     world.add(this.street.group);
     // ---- A: the business (its save, clock, money, customers and jobs), with the lawns handed in ----
     this.economy = createEconomy({

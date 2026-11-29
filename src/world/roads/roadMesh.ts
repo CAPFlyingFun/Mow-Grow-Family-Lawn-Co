@@ -51,7 +51,10 @@ const LIFT: Record<RoadKind, number> = {
 const VERGE_LIFT = 0.035, LINE_LIFT = 0.02, JUNCTION_DROP = 0.004;
 /** The extra lift with distance from the near mesh's middle: none within 150 m, then up to 0.35 m at its edge. */
 function ramp(d: number): number {
-  return Math.min(1, Math.max(0, (d - 150) / (NEAR_R - 150))) * 0.35;
+  // (v0.10.6: none here any more: the near roads are lifted by their distance from the CAMERA on the graphics chip,
+  //  world/groundLift.ts, which keeps up as you move; this lift went by the near mesh's middle, up to 150 m behind)
+  void d;
+  return 0;
 }
 
 /** sRGB hex -> linear, cached (three.js wants vertex colours linear). */

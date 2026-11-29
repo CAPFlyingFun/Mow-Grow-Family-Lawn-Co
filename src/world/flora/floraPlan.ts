@@ -325,6 +325,9 @@ export function planYard(lot: Lot, keepOff: KeepOff = () => false, options: Yard
           if (rand() < 0.12) continue;
           const x = a[0] + (ex / len) * s + nx * off, z = a[1] + (ez / len) * s + nz * off;
           if (!free(x, z, 0.6)) continue;
+          // (never on top of the lot's own fence or hedge row: v0.10.6, Joshua's iPhone showed bougainvillea bushes
+          //  growing over D's wood fence, and Kimberly caught between them)
+          if ((lot.fences ?? []).some((f) => segDist(x, z, f.a[0], f.a[1], f.b[0], f.b[1]) < h * 0.45 + 0.35)) continue;
           if (Math.hypot(x - lot.entry.x, z - lot.entry.z) < 4) continue;
           if (lot.lawns.some((l) => onLawn(l, x, z, 0.3))) continue;
           add(hedgeKind, x, z, h * (0.92 + rand() * 0.16), tintFor(hedgeKind, rand), hedgeKind === 'bougainvillea' ? hedgeVariant : 0);
@@ -392,4 +395,11 @@ export function planScatter(area: ScatterArea, keepOff: KeepOff = () => false): 
     out.push({ kind, x: jx, z: jz, height: sized(kind, rand), turn: rand() * Math.PI * 2, tint: tintFor(kind, rand), variant: kind === 'bougainvillea' ? (rand() < 0.5 ? 0 : 1) : 0 });
   }
   return out;
+}
+
+/** How far (x, z) is from the line from (ax, az) to (bx, bz). */
+function segDist(x: number, z: number, ax: number, az: number, bx: number, bz: number): number {
+  const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)) : 0;
+  return Math.hypot(x - (ax + ex * t), z - (az + ez * t));
 }

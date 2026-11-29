@@ -24,6 +24,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { detail } from '../../core/detail';
+import { liftWithDistance } from '../groundLift';
 import type { LotProvider } from '../../game/contracts';
 import { Mesher } from './builder';
 import { buildHouse } from './houses';
@@ -66,6 +67,8 @@ export function createNeighbourhood(ground: (x: number, z: number) => number, se
 
   const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  // (the street, driveways and beds lifted with distance from the camera: the simpler ground out there poked through)
+  liftWithDistance(flatMat, 'street-flat');
   const add = (g: THREE.BufferGeometry | null, mat: THREE.Material, name: string, x = 0, z = 0): THREE.Mesh | null => {
     if (!g) return null;
     const m = new THREE.Mesh(g, mat);

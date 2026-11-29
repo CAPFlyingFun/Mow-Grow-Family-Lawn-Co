@@ -260,7 +260,9 @@ export class Player {
   put(who: Who, x: number, z: number, yaw: number): void {
     const k = this.kits[who];
     if (!k) return;
-    k.motion.x = x; k.motion.z = z;
+    // (through their walls, as a step would be: their mind's turn of a mower set them down inside a fence, v0.10.6)
+    const to = this.walls.move(k.motion.x, k.motion.z, x - k.motion.x, z - k.motion.z, { x: 0, z: 0 });
+    k.motion.x = to.x; k.motion.z = to.z;
     k.turn.reset(yaw);
   }
   /** Where one of them is (either one, played or not). */

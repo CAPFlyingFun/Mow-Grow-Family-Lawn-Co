@@ -31,7 +31,11 @@ export interface Street {
  * PLANT A STREET: every lot's lawns made into grass, then its yard planted (plants kept off every lawn, and off the
  * houses), and a verge of shrubs and ti along each lot's street edge. This is the part to keep for D's real street.
  */
-export function plantStreet(lots: readonly Lot[], ground: (x: number, z: number) => number): Street {
+export function plantStreet(
+  lots: readonly Lot[], ground: (x: number, z: number) => number,
+  /** Anything else to keep bare (game.ts: the roads, v0.10.6: a bush grew on the road's edge). */
+  alsoKeepOff: (x: number, z: number) => boolean = () => false,
+): Street {
   const group = new THREE.Group();
   group.name = 'mg-street-greenery';
   const grass = createGrass();
@@ -49,7 +53,7 @@ export function plantStreet(lots: readonly Lot[], ground: (x: number, z: number)
     // (and nothing in a house, on its porch or its steps, or on the driveway: D's `keepClear`, v0.10.4, Joshua:
     //  "plants on the stairs?")
     for (const lot of lots) for (const ring of lot.keepClear ?? []) if (inRing(ring, x, z)) return true;
-    return false;
+    return alsoKeepOff(x, z);
   };
   const flora = createFlora({ ground, keepOff });
   for (const lot of lots) {
