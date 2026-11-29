@@ -246,6 +246,13 @@ export function createHome(o: HomeOptions): Home {
         };
         if (slab(f.x, dx, b.cx - hx, b.cx + hx) && slab(f.z, dz, b.cz - hz, b.cz + hz) && t0 < nearT) nearT = t0;
       }
+      // (and never out of the house altogether: through the open front door the line met no wall, and the camera
+      //  stayed out on the porch behind the porch roof, v0.11.0 preview. So it is also stopped CAMERA_OFF_WALL inside
+      //  the house's own outline, wherever the line would leave it)
+      const m = CAMERA_OFF_WALL + 0.12;
+      const exit = (q: number, dd: number, lo: number, hi: number): number =>
+        dd > 1e-9 ? (hi - q) / dd : dd < -1e-9 ? (lo - q) / dd : Infinity;
+      nearT = Math.max(0, Math.min(nearT, exit(f.x, dx, m, W - m), exit(f.z, dz, m, D - m)));
       if (nearT < 1) {
         const w = frame.toWorld(f.x + dx * nearT, f.z + dz * nearT);
         to.set(w.x, from.y + dy * nearT, w.z);

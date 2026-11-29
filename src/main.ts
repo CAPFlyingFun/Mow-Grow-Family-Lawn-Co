@@ -449,6 +449,7 @@ async function start() {
     }
   };
   applyView();
+  let shownMode = player.rig.mode;
   // GDM'S VITALS CARD (vitals/vitalsPanel.ts), top left where GDM has it (`topSlot`), for the one played, in the style,
   // stats and units Settings -> HUD says
   const vitalsPanel = new VitalsPanel();
@@ -617,6 +618,7 @@ async function start() {
     // (driving a riding mower or the pickup, the MOVE stick is its steering and throttle, not their legs: Phase 2)
     const driving = !flying && !!game?.crew.driving;
     game?.crew.setStick(flying ? 0 : controls.moveX, flying ? 0 : controls.moveY);
+    if (game) game.homeStick = flying ? 0 : Math.min(1, Math.hypot(controls.moveX, controls.moveY));
     // 🔒 FIRST PERSON, LOCKED: THE MOVE STICK DRIVES THEM LIKE A CAR (v0.10.4; Joshua, 2026-11-28: "Left and Right
     // moves the head left or right and the body follows so it feels like a car… forward and backwards also like Drive
     // and Reverse", and "Look at how GDM does it… different % per body locations that has a nice turn and feel"). The
@@ -635,6 +637,8 @@ async function start() {
     hud.setPace(player.paceName, player.paceRing);
     if (player.ready && player.both) companion?.update(dt, player.who); // (their mind: before the game reads the mower)
     if (player.ready) game?.update(dt, player.who, camera); // (the mower follows whoever pushes it, and cuts; the business; the street)
+    // (the game may change the view itself: first person stepping into the house; the HUD told, as a tap would)
+    if (player.rig.mode !== shownMode) { shownMode = player.rig.mode; applyView(); }
     couple.update(dt, elapsed);
     // 4. THE CAMERA, after their bodies have moved and posed this frame (GDM's order: `heroine.update`, then
     //    `rig.update`). First person is fixed to her head: placed before her head had turned, it showed last frame's

@@ -29,6 +29,7 @@ import type { Player } from '../player/player';
 import { addControls } from '../../vendor/gdm/src/ui/layoutEditor';
 import { createNeighbourhood, type Neighbourhood } from '../world/lots';
 import { StreetWalls } from './streetWalls';
+import { wireHome, type HomeWiring } from '../world/home/wire';
 import { createRoads, type Roads, type BakedRoads } from '../world/roads';
 import { plantStreet, type Street } from './grass/demo';
 import { createEconomy, type Economy } from './economy/economy';
@@ -55,6 +56,13 @@ type Who = 'kimberly' | 'mark';
 
 export class Game {
   readonly hood: Neighbourhood;
+  /** The couple's walk-in home, its door and key, and their 🎒 bags (v0.11; Joshua, 2026-11-28). */
+  readonly homeWiring: HomeWiring;
+  /** How far the MOVE stick is pushed (main.ts): pushed while seated or lying down, they get up. */
+  homeStick = 0;
+  /** The view was put in their eyes by stepping indoors (and goes back to third person outside). */
+  private indoorView = false;
+  private readonly streetWalls: StreetWalls;
   /** C: Wailua's roads (real ones once baked; a stand-in highway till then), D's street joined in. */
   readonly roads: Roads;
   readonly street: Street;
@@ -90,7 +98,8 @@ export class Game {
     world.add(this.hood.group);
     if (this.hood.problems.length) console.warn('[lots]', this.hood.problems);
     // (its houses, fences, hedges, trunks and mailboxes stop the couple: v0.9.2, they walked through walls before)
-    player.walls = new StreetWalls(this.hood.lots);
+    this.streetWalls = new StreetWalls(this.hood.lots);
+    player.walls = this.streetWalls;
     // ---- C: the roads, D's street joined onto them ----
     this.roads = createRoads(ground, {
       baked: bakedRoads,
@@ -118,6 +127,9 @@ export class Game {
     this.economy.setRoads(this.roads);
     for (const lot of this.hood.lots) this.economy.attachLawns(lot.id, this.street.lawns.get(lot.id) ?? []);
     addControls(ECONOMY_CONTROLS.map((c) => ({ ...c, group: ECONOMY_TABS[c.id] ?? TAB_CARDS })));
+    // ---- the home: porch, steps and floors to walk on, the front door (the key opens it; it locks behind you),
+    //      the rooms inside, and the 🎒 bags (it needs the business's save) ----
+    this.homeWiring = wireHome({ hood: this.hood, ground, world, player, streetWalls: this.streetWalls, save: this.economy.save, notice, layer });
     // ---- B: the shed at home, its shop, and the mower out ----
     // (the shed stands beside the couple's driveway end, its door facing the way their mower is parked, so the mower
     //  taken out is set down just where D left room for it: the shop parks it 1.5 m out from the door and 2.2 m aside)
@@ -176,6 +188,7 @@ export class Game {
     const s = this.player.spot();
     if (!s) return;
     if (this.crew.act()) return;
+    if (this.homeWiring.act(this.prompt, s.who, s.x, s.z)) return;
     if (this.knock && this.prompt === this.knock.label) { this.economy.act(this.knock); return; } // (KNOCK or FLYER)
     if (this.prompt === this.shop.promptWord) { if (this.shop.isOpen) this.shop.close(); else this.shop.open(); }
   }
@@ -218,8 +231,18 @@ export class Game {
     const atShed = !!s && !busy && this.shop.atShed(s.x, s.z);
     this.shed.setOpen(atShed || this.shop.isOpen);
     if (!atShed && this.shop.isOpen) this.shop.close(); // (walking away from the shed closes it)
-    this.knock = s && !busy && !crewSays && !atShed ? this.economy.promptAt(s.x, s.z) : null;
-    const label = crewSays ?? (atShed ? this.shop.promptWord : this.knock?.label ?? null);
+    // (the home: its door, the fridge, the toilet, the bed... after the mowers and the shed, before KNOCK and FLYER)
+    if (s) this.homeWiring.update(dt, camera, s.who, this.homeStick);
+    // INSIDE THE HOUSE, FIRST PERSON (v0.11.0): the third-person camera sits high behind them and, kept inside the
+    // walls, ended up above the rooms looking over their head (the preview). So stepping in the front door puts the
+    // view in their eyes, and stepping out again gives back the view they had.
+    const inside = !!s && !!this.homeWiring.home?.inside(s.x, s.z);
+    const rig = this.player.rig;
+    if (inside && !this.indoorView && rig.mode === 'third') { this.indoorView = true; this.player.toggleView(); }
+    else if (!inside && this.indoorView) { this.indoorView = false; if (rig.mode === 'first') this.player.toggleView(); }
+    const homeSays = s && !busy && !crewSays && !atShed ? this.homeWiring.prompt(s.who, s.x, s.z) : null;
+    this.knock = s && !busy && !crewSays && !atShed && !homeSays ? this.economy.promptAt(s.x, s.z) : null;
+    const label = crewSays ?? (atShed ? this.shop.promptWord : homeSays ?? this.knock?.label ?? null);
     if (label !== this.prompt) { this.prompt = label; this.setPrompt(label); }
   }
 
