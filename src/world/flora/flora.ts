@@ -241,7 +241,16 @@ class FloraDraw implements Flora {
   private add(plants: Plant[]): number {
     for (const plant of plants) {
       const id = modelOf(plant), at = WHERE.get(id)!;
-      this.placed[at.group].push({ plant, y: this.ground(plant.x, plant.z) - 0.05, pick: at.pick, hasFar: !NO_FAR.has(id) });
+      // (set down on the LOWEST ground under it, not the ground at its middle: on a slope, by a road's cut, a wide bush
+      //  stood on its middle's height and its downhill side hung in the air, v0.10.7, Joshua: "a few floating bushes".
+      //  Its foot is taken as a third of its height round, at most 1.2 m, every eighth of a turn)
+      const foot = Math.min(1.2, plant.height / 3);
+      let y = this.ground(plant.x, plant.z);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        y = Math.min(y, this.ground(plant.x + Math.cos(a) * foot, plant.z + Math.sin(a) * foot));
+      }
+      this.placed[at.group].push({ plant, y: y - 0.05, pick: at.pick, hasFar: !NO_FAR.has(id) });
       const r = KIND_SPECS[plant.kind].trunk * plant.height;
       if (r > 0) this.obstacles.push({ x: plant.x, z: plant.z, r });
     }

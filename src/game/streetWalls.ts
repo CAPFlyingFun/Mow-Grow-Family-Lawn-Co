@@ -21,6 +21,9 @@ export class StreetWalls implements Walls {
 
   constructor(lots: readonly Lot[]) {
     for (const lot of lots) for (const o of lot.obstacles) {
+      // (not the fences or hedge rows: v0.10.7, Joshua, 2026-11-28: "remove collision with fences". The couple got
+      //  caught in a fence line twice; now they walk through fences, still not through houses, posts, trunks or mailboxes)
+      if (onFence(lot, o.x, o.z)) continue;
       // (each circle filed in every cell its reach touches, so a step looks in one cell's list only)
       const reach = o.r + BODY;
       for (let cx = Math.floor((o.x - reach) / CELL); cx <= Math.floor((o.x + reach) / CELL); cx++) {
@@ -59,4 +62,14 @@ export class StreetWalls implements Walls {
     out.x = nx; out.z = nz;
     return out;
   }
+}
+
+/** Is this circle one of the lot's fence or hedge-row posts (on one of D's fence lines)? */
+function onFence(lot: Lot, x: number, z: number): boolean {
+  for (const f of lot.fences ?? []) {
+    const ex = f.b[0] - f.a[0], ez = f.b[1] - f.a[1], l2 = ex * ex + ez * ez;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - f.a[0]) * ex + (z - f.a[1]) * ez) / l2)) : 0;
+    if (Math.hypot(x - (f.a[0] + ex * t), z - (f.a[1] + ez * t)) < 0.05) return true;
+  }
+  return false;
 }
