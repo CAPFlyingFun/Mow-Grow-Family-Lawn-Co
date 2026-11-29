@@ -554,3 +554,7 @@
 .gd-ground-colour input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: none; }
 .gd-ground-colour code { font: 11px ui-monospace, monospace; color: #b9cbc7; }
 .gd-ground-colours .gd-button { align-self: flex-start; margin-top: 4px; }
+
+/* Edit controls' tabs (v0.2.186): a piece that shows only when needed is hidden while another tab is being arranged
+   (stronger than each piece's own ".is-editing .piece[hidden]" rule, which shows it to be placed, wherever that rule is) */
+.gd-hud.is-editing [data-gdm-edit-hide][data-gdm-edit-hide][data-gdm-edit-hide] { display: none !important; }

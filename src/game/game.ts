@@ -40,6 +40,17 @@ import { createVehicles, DriveBadge, DRIVE_CONTROLS, type Vehicles } from './veh
 /** The street's seed: the same street every time (world/lots). */
 const STREET_SEED = 1;
 
+/**
+ * EDIT CONTROLS' TABS (GDM v0.2.186; Joshua, 2026-11-28: "it throws everything on at once… maybe sort under different
+ * tab layers"): GDM's own controls on "Controls"; ours on tabs of their own: the top bar's chips, and each panel that
+ * opens over the game on its own tab (all on one tab, they were drawn on top of each other).
+ */
+const TAB_TOP = 'Top bar', TAB_PHONE = 'Phone', TAB_SHED = 'Shed', TAB_CARDS = 'Cards';
+/** A list of controls, each put on `group`. */
+const onTab = <T extends object>(list: readonly T[], group: string) => list.map((c) => ({ ...c, group }));
+/** Which tab each of the business's controls goes on (the phone and the job card each on their own). */
+const ECONOMY_TABS: Record<string, string> = { mgJobsButton: TAB_TOP, mgClock: TAB_TOP, mgPhone: TAB_PHONE, mgJobCard: TAB_CARDS };
+
 type Who = 'kimberly' | 'mark';
 
 export class Game {
@@ -105,7 +116,7 @@ export class Game {
     });
     this.economy.setRoads(this.roads);
     for (const lot of this.hood.lots) this.economy.attachLawns(lot.id, this.street.lawns.get(lot.id) ?? []);
-    addControls([...ECONOMY_CONTROLS]);
+    addControls(ECONOMY_CONTROLS.map((c) => ({ ...c, group: ECONOMY_TABS[c.id] ?? TAB_CARDS })));
     // ---- B: the shed at home, its shop, and the mower out ----
     // (the shed stands beside the couple's driveway end, its door facing the way their mower is parked, so the mower
     //  taken out is set down just where D left room for it: the shop parks it 1.5 m out from the door and 2.2 m aside)
@@ -129,7 +140,7 @@ export class Game {
       wallet: this.economy.wallet, save: this.economy.save, uiRoot: uiHost, notice, ground, shed,
       kimberlyWeek: () => this.player.kimberlyWeek, played: () => this.player.who, garage: this.vehicles.garage,
     });
-    addControls([{ id: 'mgShop', selector: '.mg-shop', label: 'Mower shop (the shed)', whenNeeded: true }]);
+    addControls([{ id: 'mgShop', selector: '.mg-shop', label: 'Mower shop (the shed)', whenNeeded: true, group: TAB_SHED }]);
     // (the corded mower's socket: by the house, where the couple start, 0.4 m up)
     const h = this.hood.home.spawn;
     this.crew = new MowerCrew({
@@ -141,15 +152,15 @@ export class Game {
       blocked: (x, z) => this.hood.lots.some((l) => l.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.4)),
     });
     this.badge = new DriveBadge(layer, () => { if (this.speedUps > 0) { this.speedUps--; this.vehicles.speedUp(60); } }, () => this.vehicles.recall());
-    addControls([...DRIVE_CONTROLS]);
+    addControls(onTab(DRIVE_CONTROLS, TAB_TOP));
     // ---- the money and the yard banner (top middle) ----
     this.moneyEl = el('div', 'mg-money', layer);
     this.yardEl = el('div', 'mg-yard', layer);
     this.yardEl.textContent = '🏡 Yard · % mown'; // (what Edit controls shows before you stand in one)
     this.yardEl.hidden = true;
     addControls([
-      { id: 'mgMoney', selector: '.mg-money', label: 'Money (💵)' },
-      { id: 'mgYard', selector: '.mg-yard', label: 'Yard (how much is mown)', whenNeeded: true },
+      { id: 'mgMoney', selector: '.mg-money', label: 'Money (💵)', group: TAB_TOP },
+      { id: 'mgYard', selector: '.mg-yard', label: 'Yard (how much is mown)', whenNeeded: true, group: TAB_TOP },
     ]);
     // (before the rest of the HUD, so its Settings panel opens over them)
     layer.insertBefore(this.yardEl, layer.firstChild);

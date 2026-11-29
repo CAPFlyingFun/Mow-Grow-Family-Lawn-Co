@@ -153,7 +153,8 @@ html:not(.gd-playing) .rotate-phone { display: none; }
 /* THE GAME'S OWN PIECES OF SCREEN (game/game.ts), in GDM's look: money and the yard you stand in (top middle), and
    PUSH MOWER / LET GO is GDM's own prompt button */
 .gd-hud .mg-money, .gd-hud .mg-yard {
-  position: absolute; left: 50%; transform: translateX(-50%);
+  /* (30 px right of the middle, v0.10.3: clear of the vitals card opened out, on Joshua's iPhone) */
+  position: absolute; left: calc(50% + 30px); transform: translateX(-50%);
   padding: 6px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--navy);
   font-weight: 700; white-space: nowrap; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }

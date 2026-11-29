@@ -9,7 +9,12 @@
 //   Settings (the gear)  ->  "Edit controls".
 //   Drag a control to move it. Tap it to pick it, then use the SIZE slider.
 //   "Switch view" shows the other view's controls (first / third person).
-//   "Reset" puts everything back where the game puts it. "Done" closes.
+//   The TABS (v0.2.186) show one layer of controls at a time (GDM's own on
+//   "Controls"; a game using this HUD may add its own tabs: `group`).
+//   ⇅ moves the bar to the other edge (it moves by itself off a tab whose
+//   controls are at the top).
+//   "Reset" puts everything back where the game puts it, at once, without
+//   starting the game again (v0.2.186). "Done" closes.
 //   Every change is saved at once (in this browser, on this device).
 //
 // HOW IT WORKS
@@ -29,7 +34,6 @@
 // heads-up display's own code (hud.ts) does not need to know about it.
 // ============================================================================
 import { isRotated, toGameX, toGameY } from '../core/orientation';
-import { restartGame } from '../core/restart';
 
 /**
  * Where the arrangement is kept on this device. Another game using this HUD keeps its own (Mow & Grow, 2026-11-28:
@@ -51,7 +55,18 @@ export interface MovableControl {
   readonly label: string;
   /** Shown in play only when it has something to do (always shown while editing, so it can be placed). */
   readonly whenNeeded?: boolean;
+  /**
+   * Which tab of Edit controls it is placed on (v0.2.186, Mow & Grow, Joshua 2026-11-28: "when I got to edit, it throws
+   * everything on at once… maybe sort under different tab layers"). GDM's own controls are on 'Controls'; a game adds
+   * its own tabs by naming them here. Only one tab's controls are handled at a time, and the pieces that show only when
+   * needed (a panel, a card) show only on their own tab.
+   */
+  readonly group?: string;
 }
+
+/** The tab GDM's own controls are on. */
+const MAIN_GROUP = 'Controls';
+const groupOf = (c: MovableControl): string => c.group ?? MAIN_GROUP;
 
 /** The controls that can be moved: GDM's own, then any a game using this HUD adds (`addControls`). */
 const CONTROLS: MovableControl[] = [
@@ -168,6 +183,8 @@ function hudRoot(): HTMLElement | null {
 function pin(element: HTMLElement, place: Placement): void {
   const root = hudRoot();
   if (!root) return;
+  // (where it lived before it was first pinned, so Reset can put it back without starting the game again)
+  if (!homes.has(element)) homes.set(element, { parent: element.parentElement, next: element.nextSibling });
   if (element.parentElement !== root) root.appendChild(element);
   element.dataset.gdmPinned = '1';
   element.style.position = 'absolute';
@@ -178,6 +195,24 @@ function pin(element: HTMLElement, place: Placement): void {
   element.style.margin = '0';
   // "translate(-50%, -50%)" puts its CENTRE on the point; "scale" then sizes it about that centre.
   element.style.transform = `translate(-50%, -50%) scale(${place.size})`;
+}
+
+/** Where each pinned control lived before (its box and its place in it): Reset puts it back. */
+const homes = new WeakMap<HTMLElement, { parent: HTMLElement | null; next: ChildNode | null }>();
+
+/**
+ * Put one control back where the game puts it (v0.2.186: Reset used to start the whole game again to do this, and on
+ * Joshua's iPhone that reload crashed Mow & Grow, 2026-11-28: "it should just change the UI back to the default, not
+ * the whole app"): back in its own box, with the places and size this editor gave it taken off.
+ */
+function unpin(element: HTMLElement): void {
+  const home = homes.get(element);
+  if (home?.parent && element.parentElement !== home.parent) {
+    home.parent.insertBefore(element, home.next && home.next.parentNode === home.parent ? home.next : null);
+  }
+  homes.delete(element);
+  delete element.dataset.gdmPinned;
+  for (const k of ['position', 'left', 'top', 'right', 'bottom', 'margin', 'transform'] as const) element.style[k] = '';
 }
 
 /** Pin every control that has a saved place and is on the page. */
@@ -245,6 +280,62 @@ function openEditor(): void {
   slider.step = '5';
   slider.style.cssText = 'width:130px;touch-action:pan-x;';
   bar.appendChild(slider);
+  // ---- THE TABS (v0.2.186): one layer of controls at a time ----
+  const groups = [...new Set(CONTROLS.map(groupOf))];
+  let tab = groups[0] ?? MAIN_GROUP;
+  const tabRow = document.createElement('div');
+  tabRow.style.cssText = 'flex-basis:100%;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;';
+  const tabButtons = new Map<string, HTMLButtonElement>();
+  /** Show this tab: its controls' handles, and its pieces that show only when needed (the others' hidden). */
+  const showTab = (name: string) => {
+    tab = name;
+    for (const [g, b] of tabButtons) {
+      b.style.background = g === name ? 'rgba(94,232,200,.35)' : '#101a2e';
+      b.style.borderColor = g === name ? '#5ee8c8' : 'rgba(94,232,200,.55)';
+    }
+    for (const control of CONTROLS) {
+      const element = document.querySelector<HTMLElement>(control.selector);
+      if (!element) continue;
+      if (groupOf(control) !== name && WHEN_NEEDED.has(control.id)) element.setAttribute('data-gdm-edit-hide', '');
+      else element.removeAttribute('data-gdm-edit-hide');
+    }
+    pick(null);
+    requestAnimationFrame(() => { placeHandles(); barOutOfTheWay(); });
+  };
+  /**
+   * The bar keeps out of the way (v0.2.186): at the top it covered Mow & Grow's top bar (its money, clock and phone),
+   * the very controls its "Top bar" tab is for. So on a tab whose controls are mostly in the top part of the screen it
+   * goes to the bottom, and ⇅ moves it to the other edge by hand.
+   */
+  let barAtBottom = false;
+  const setBarEdge = (bottom: boolean) => {
+    barAtBottom = bottom;
+    bar.style.top = bottom ? 'auto' : 'calc(var(--safe-top) + 8px)';
+    bar.style.bottom = bottom ? 'calc(var(--safe-bottom) + 8px)' : 'auto';
+  };
+  const barOutOfTheWay = () => {
+    let sum = 0, n = 0;
+    for (const control of CONTROLS) {
+      if (groupOf(control) !== tab) continue;
+      const element = document.querySelector<HTMLElement>(control.selector);
+      if (!element || element.offsetWidth === 0) continue;
+      const box = element.getBoundingClientRect();
+      sum += toStageFraction(box.left + box.width / 2, box.top + box.height / 2).y;
+      n++;
+    }
+    setBarEdge(n > 0 && sum / n < 0.4);
+  };
+  if (groups.length > 1) {
+    for (const g of groups) {
+      const b = document.createElement('button');
+      b.textContent = g;
+      b.style.cssText = 'padding:6px 10px;border:1px solid rgba(94,232,200,.55);border-radius:9px;background:#101a2e;color:#eaf2ff;font:inherit;font-weight:700;';
+      b.addEventListener('click', () => showTab(g));
+      tabRow.appendChild(b);
+      tabButtons.set(g, b);
+    }
+    bar.appendChild(tabRow);
+  }
   const barButton = (text: string, onTap: () => void): HTMLButtonElement => {
     const button = document.createElement('button');
     button.textContent = text;
@@ -284,7 +375,7 @@ function openEditor(): void {
       const element = document.querySelector<HTMLElement>(control.selector);
       let handle = handles.get(control.id);
       // (the controls that show only when needed are shown while editing: hud.css .is-editing)
-      const showing = !!element && (!element.hidden || WHEN_NEEDED.has(control.id)) && element.offsetWidth > 0;
+      const showing = groupOf(control) === tab && !!element && (!element.hidden || WHEN_NEEDED.has(control.id)) && element.offsetWidth > 0;
       if (!showing) {
         if (handle) handle.style.display = 'none';
         continue;
@@ -304,8 +395,11 @@ function openEditor(): void {
       const place = layout[control.id] ?? placeNow(element as HTMLElement);
       const size = layout[control.id]?.size ?? 1;
       const { width, height } = stageSize();
-      const w = (element as HTMLElement).offsetWidth * size;
-      const h = (element as HTMLElement).offsetHeight * size;
+      // (the HUD may be drawn scaled as a whole: Mow & Grow draws it at 80 %, v0.10.2. The handle is in the stage's
+      //  own pixels, so the control's size is turned into those)
+      const root = hudRoot(), hudScale = root && root.offsetWidth > 0 ? width / root.offsetWidth : 1;
+      const w = (element as HTMLElement).offsetWidth * size * hudScale;
+      const h = (element as HTMLElement).offsetHeight * size * hudScale;
       handle.style.display = '';
       handle.style.width = `${w}px`;
       handle.style.height = `${h}px`;
@@ -370,19 +464,25 @@ function openEditor(): void {
     requestAnimationFrame(placeHandles);
   });
   barButton('Reset', () => {
-    // Back to the game's own arrangement. The controls were moved out of their corner boxes, so the simplest
-    // sure way to put every one back is to forget the saved places and start the page again.
+    // Back to the game's own arrangement, here and now: every control put back in its own box and its saved place
+    // forgotten (v0.2.186; before, the whole game started again to do this, which crashed on Joshua's iPhone).
+    for (const control of CONTROLS) {
+      const element = document.querySelector<HTMLElement>(control.selector);
+      if (element) unpin(element);
+      delete layout[control.id];
+    }
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* nothing was saved */ }
-    // (letting go of the game's graphics first: core/restart.ts)
-    restartGame();
+    pick(null);
+    requestAnimationFrame(placeHandles);
   });
+  barButton('⇅', () => setBarEdge(!barAtBottom));
   barButton('Done', closeEditor);
 
   const onResize = () => placeHandles();
   window.addEventListener('resize', onResize);
   sheet.addEventListener('gdm-close', () => window.removeEventListener('resize', onResize), { once: true });
 
-  pick(null);
+  showTab(tab);
   placeHandles();
 }
 
@@ -392,6 +492,7 @@ function closeEditor(): void {
   editor.remove();
   editor = null;
   hudRoot()?.classList.remove('is-editing');
+  for (const e of document.querySelectorAll('[data-gdm-edit-hide]')) e.removeAttribute('data-gdm-edit-hide');
 }
 
 // ---- Starting up ------------------------------------------------------------------------------------------------------

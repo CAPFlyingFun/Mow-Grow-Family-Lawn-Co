@@ -25,7 +25,9 @@
 .gd-hud .mg-btn.is-on { background: rgba(94, 232, 200, 0.35); border-color: var(--teal); }
 /* the 📱 button: where Phase 1's 📋 was */
 .gd-hud .mg-phone-btn {
-  position: absolute; top: calc(var(--safe-top) + 8px); left: calc(50% - 128px);
+  /* (beside 🔄 at the top right, v0.10.3: in the middle it sat on the vitals card when that is opened out, Joshua's
+     iPhone 2026-11-28) */
+  position: absolute; top: calc(var(--safe-top) + 12px); right: calc(var(--safe-right) + 116px);
   width: 44px; height: 44px; padding: 0; font-size: 20px;
 }
 /* (a dot on the button: offers and calls waiting for an answer) */
@@ -36,7 +38,7 @@
 
 /* ---- the clock: a chip like the money's ---- */
 .gd-hud .mg-clock {
-  position: absolute; top: calc(var(--safe-top) + 14px); left: calc(50% + 84px);
+  position: absolute; top: calc(var(--safe-top) + 14px); left: calc(50% + 114px); /* (30 px right with the money) */
   padding: 5px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--navy);
   font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--text);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
