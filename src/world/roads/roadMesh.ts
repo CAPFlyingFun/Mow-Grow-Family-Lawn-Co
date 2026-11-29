@@ -21,6 +21,7 @@
 // EVERY CORNER HAS ITS OWN COLOUR (vertex colours, as D's builder does) and its own normal (which way is up there,
 // from the ground's slope), so one plain Lambert material serves asphalt, lines and grass in one draw.
 // ============================================================================
+import { detail } from '../../core/detail';
 import * as THREE from 'three';
 import type { Edge, RoadGraph } from './graph';
 import { MAIN } from './network';
@@ -28,6 +29,8 @@ import type { RoadKind } from './format';
 
 /** The near mesh reaches this far from where it was built (metres). */
 export const NEAR_R = 450;
+/** The near mesh's reach now: NEAR_R at the Detail setting's share (core/detail.ts; 200 m at Low, 300 at Medium). */
+export function nearR(): number { return NEAR_R * detail().roads; }
 
 const C = {
   asphalt: '#4a4b4d',      // (the same as D's street: streetMesh.ts)
@@ -233,7 +236,7 @@ export class NearBuilder {
               readonly cx: number, readonly cz: number, ox: number, oz: number) {
     this.strips = new Strips(ox, oz);
     // (only the edges with a point near enough: the rest are skipped without a look at their pieces)
-    const R = NEAR_R + 20;
+    const R = nearR() + 20;
     this.todo = g.live().filter((e) => {
       if (!e.road.drawn) return false;
       for (let i = 0; i < e.pts.length; i += 2) if (Math.hypot(e.pts[i] - cx, e.pts[i + 1] - cz) < R + 30) return true;
@@ -281,7 +284,7 @@ export class NearBuilder {
   private *edge(e: Edge): Generator<void, void, void> {
     const s = this.strips, ground = this.ground, r = e.road;
     const list = samples(this.g, e, 2);
-    const R = NEAR_R + 12;
+    const R = nearR() + 12;
     const lift = LIFT[r.kind];
     const deck = e.bridge ? deckAt(ground, e) : null;
     const h = r.half, v = r.verge;
@@ -380,7 +383,7 @@ export class NearBuilder {
       const drawn = n.edges.map((id) => this.g.edges[id]).filter((e) => !e.dead && e.road.drawn);
       if (drawn.length < 2 || drawn.some((e) => e.bridge)) continue;
       const d = this.near(n.x, n.z);
-      if (d > NEAR_R) continue;
+      if (d > nearR()) continue;
       let rad = 0, lift = 0;
       for (const e of drawn) { rad = Math.max(rad, e.road.half); lift = Math.max(lift, LIFT[e.road.kind]); }
       lift += ramp(d) - JUNCTION_DROP;

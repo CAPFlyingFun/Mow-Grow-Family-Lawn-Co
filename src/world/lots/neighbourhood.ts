@@ -23,6 +23,7 @@
 // rest). `camera.position` is read in island metres, as main.ts keeps it between frames.
 // ============================================================================
 import * as THREE from 'three';
+import { detail } from '../../core/detail';
 import type { LotProvider } from '../../game/contracts';
 import { Mesher } from './builder';
 import { buildHouse } from './houses';
@@ -141,10 +142,12 @@ export function createNeighbourhood(ground: (x: number, z: number) => number, se
       if (!group.visible) return;
       if (solid) solid.visible = far < SMALL_THINGS + street.length / 2;
       if (flat) flat.visible = true;
+      // (how far a house is drawn in detail: the Detail setting's share of NEAR / FAR, core/detail.ts)
+      const sh = detail().houses, near = NEAR * sh, farOut = FAR * sh;
       for (const h of houses) {
         const d2 = (cx - h.x) * (cx - h.x) + (cz - h.z) * (cz - h.z);
-        if (h.isNear && d2 > FAR * FAR) h.isNear = false;
-        else if (!h.isNear && d2 < NEAR * NEAR) h.isNear = true;
+        if (h.isNear && d2 > farOut * farOut) h.isNear = false;
+        else if (!h.isNear && d2 < near * near) h.isNear = true;
         h.near.visible = h.isNear;
         h.far.visible = !h.isNear;
       }

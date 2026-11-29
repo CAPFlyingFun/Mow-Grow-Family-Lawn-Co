@@ -28,6 +28,7 @@
 // ring; LEAF BLOWING could drop leaf litter round the monkeypods and plumerias (grass.ts notes how it could be drawn).
 // ============================================================================
 import * as THREE from 'three';
+import { detail, detailChanges } from '../../core/detail';
 import type { Lot } from '../../game/contracts';
 import { KIND_SPECS, planScatter, planYard, type KeepOff, type Plant, type ScatterArea, type YardOptions } from './floraPlan';
 import { leafPicture, makeFloraModels, modelOf, type KindModel, type ModelId } from './floraModels';
@@ -259,12 +260,14 @@ class FloraDraw implements Flora {
       const nearFade: Fade = farGeo
         ? { uIn0: { value: 0 }, uIn1: { value: 0 }, uOut0: { value: group.swap - SWAP_BAND }, uOut1: { value: group.swap } }
         : { uIn0: { value: 0 }, uIn1: { value: 0 }, uOut0: { value: group.far - SWAP_BAND }, uOut1: { value: group.far } };
+      this.fades[gi] = { near: nearFade, far: null };
       const nm = plantMaterial(picture, nearFade, this.shared, group.sway);
       this.materials.push(nm);
       this.geometries.push(nearGeo);
       this.near[gi] = new Layer(this.group, nearGeo, nm, `mg-flora-${group.id}-near`);
       if (farGeo) {
         const farFade: Fade = { uIn0: { value: group.swap - SWAP_BAND }, uIn1: { value: group.swap }, uOut0: { value: group.far - FAR_BAND }, uOut1: { value: group.far } };
+        this.fades[gi].far = farFade;
         const fm = plantMaterial(picture, farFade, this.shared, group.sway);
         this.materials.push(fm);
         this.geometries.push(farGeo);
@@ -273,11 +276,17 @@ class FloraDraw implements Flora {
     });
   }
 
+  /** Each kind's fades (near, far), so the Detail setting can move its swap. */
+  private readonly fades: Array<{ near: Fade; far: Fade | null }> = [];
+  private detailSeen = 0;
+
   update(dtSeconds: number, camera: THREE.Camera): void {
     this.shared.uTime.value += dtSeconds;
     if (this.total === 0) return;
     if (!this.models) this.build();
     const cx = camera.position.x, cz = camera.position.z;
+    // (the Detail setting changed: each kind's swap from its near model to its far one comes in, core/detail.ts)
+    if (this.detailSeen !== detailChanges()) { this.detailSeen = detailChanges(); this.applyDetail(); this.changed = true; }
     if (!this.changed && (cx - this.lastX) ** 2 + (cz - this.lastZ) ** 2 < REFILL_M * REFILL_M) return;
     this.changed = false; this.lastX = cx; this.lastZ = cz;
     // (the anchor: a spot near the camera on a 64 m grid; the layers' plants are written from it)
@@ -286,7 +295,8 @@ class FloraDraw implements Flora {
     GROUPS.forEach((group, gi) => {
       const near = this.near[gi], far = this.far[gi];
       // (a little past each layer's dissolve, so a plant is listed before the camera reaches its band)
-      const nearM = (far ? group.swap : group.far) + REFILL_M, farIn = Math.max(0, group.swap - SWAP_BAND - REFILL_M), farM = group.far + REFILL_M;
+      const sh = detail().plants, swap = group.swap * sh, end = far ? group.far : group.far * sh;
+      const nearM = (far ? swap : end) + REFILL_M, farIn = Math.max(0, swap - SWAP_BAND - REFILL_M), farM = end + REFILL_M;
       const list = this.placed[gi];
       near.reserve(list.length);
       far?.reserve(list.length);
@@ -314,6 +324,24 @@ class FloraDraw implements Flora {
           attr.addUpdateRange(0, count * k);
           attr.needsUpdate = true;
         }
+      }
+    });
+  }
+
+  /** Each kind's near-to-far swap at the Detail setting's share (core/detail.ts): its fades' uniforms moved in. */
+  private applyDetail(): void {
+    const sh = detail().plants;
+    GROUPS.forEach((group, gi) => {
+      const f = this.fades[gi];
+      if (!f) return;
+      const swap = group.swap * sh;
+      if (f.far) {
+        f.near.uOut0.value = swap - SWAP_BAND; f.near.uOut1.value = swap;
+        f.far.uIn0.value = swap - SWAP_BAND; f.far.uIn1.value = swap;
+      } else {
+        // (a kind with no far model ends where its near one does: that comes in too)
+        const end = group.far * sh;
+        f.near.uOut0.value = end - SWAP_BAND; f.near.uOut1.value = end;
       }
     });
   }

@@ -20,7 +20,8 @@ import type { Lot, RoadNetwork, Route, XZ } from '../../game/contracts';
 import type { BakedRoads } from './format';
 import { roadLabel, type RoadGraph } from './graph';
 import { buildNetwork, type StreetIn } from './network';
-import { NEAR_R, NearBuilder, buildFar } from './roadMesh';
+import { nearR, NearBuilder, buildFar } from './roadMesh';
+import { detailChanges } from '../../core/detail';
 
 export interface RoadsOptions {
   /** The baked real roads (format.ts `loadBakedRoads`): null or left out = the stand-in Kūhiō Hwy for now. */
@@ -98,6 +99,7 @@ export function createRoads(ground: (x: number, z: number) => number, opts: Road
   let farTris = 0, nearTris = 0;
   let nearAt = { x: 0, z: 0 };
   let building: NearBuilder | null = null;
+  let detailSeen = 0;
 
   const buildFarNow = () => {
     const s = buildFar(g, ground, ox, oz);
@@ -108,10 +110,10 @@ export function createRoads(ground: (x: number, z: number) => number, opts: Road
   const swapIn = (nb: NearBuilder) => {
     near.geometry.dispose();
     // (its ball: round where it was built, out past its edge, high enough for any hill in Wailua and the bridges)
-    near.geometry = nb.strips.geometry({ x: nb.cx - ox, z: nb.cz - oz, r: NEAR_R + 120 });
+    near.geometry = nb.strips.geometry({ x: nb.cx - ox, z: nb.cz - oz, r: nearR() + 120 });
     nearTris = nb.strips.triangles;
     nearAt = { x: nb.cx, z: nb.cz };
-    cut.value.set(nb.cx - ox, nb.cz - oz, NEAR_R + 9); // (the near mesh reaches NEAR_R + 10..12: a hair of overlap, no gap)
+    cut.value.set(nb.cx - ox, nb.cz - oz, nearR() + 9); // (the near mesh reaches NEAR_R + 10..12: a hair of overlap, no gap)
   };
   const start = opts.start ?? (opts.streets?.[0]?.centre[0] ? { x: opts.streets[0].centre[0][0], z: opts.streets[0].centre[0][1] } : { x: ox, z: oz });
   const buildNearNow = (x: number, z: number) => {
@@ -157,6 +159,8 @@ export function createRoads(ground: (x: number, z: number) => number, opts: Road
       group.visible = out < GONE && camera.position.y - ground(cx, cz) < HIGH;
       if (!group.visible) return;
       // the next near mesh: carry on building it, or start one when the camera has moved on far enough
+      // (the Detail setting changed: a near mesh of the new reach built from here, core/detail.ts)
+      if (detailSeen !== detailChanges()) { detailSeen = detailChanges(); building = new NearBuilder(g, ground, cx, cz, ox, oz); }
       if (building) {
         if (building.step(budget)) { swapIn(building); building = null; }
       } else if (Math.hypot(cx - nearAt.x, cz - nearAt.z) > REBUILD) {

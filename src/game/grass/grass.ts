@@ -37,6 +37,7 @@
 //   HEDGES      belong to the flora (world/flora/flora.ts): a hedge's bushes could keep a "trimmed" share, scaled down.
 // ============================================================================
 import * as THREE from 'three';
+import { detail, detailChanges } from '../../core/detail';
 import type { Grass, LawnOutline, LawnPatch } from '../contracts';
 import { CELL, fromGrid, inRing, nearestOnRing, toGrid } from './lawnShape';
 import { Patch, type PatchView } from './lawnPatch';
@@ -325,6 +326,7 @@ class GrassDraw implements GrassSystem, PatchView {
   private anchorX = 0; private anchorZ = 0;
   private lastX = Infinity; private lastZ = Infinity;
   private needRefill = true;
+  private detailSeen = 0;
   private readonly buckets = new Int32Array(32);
   private readonly trisPerTuft = BLADES * 3;
   private time = 0;
@@ -471,7 +473,7 @@ class GrassDraw implements GrassSystem, PatchView {
     // let go of the last list
     for (let i = 0; i < this.count; i++) this.recs[this.instRec[i]].patch.slot[this.instCell[i]] = -1;
     this.anchorX = Math.round(camX / 16) * 16; this.anchorZ = Math.round(camZ / 16) * 16;
-    const reach = this.nearM + 2, B = this.buckets.length, width = reach / B, reach2 = reach * reach;
+    const reach = this.nearM * detail().grass + 2, B = this.buckets.length, width = reach / B, reach2 = reach * reach;
     this.buckets.fill(0);
     for (const rec of this.recs) {
       const p = rec.patch;
@@ -517,6 +519,8 @@ class GrassDraw implements GrassSystem, PatchView {
     this.time += dtSeconds;
     this.uniforms.uWind.value = this.time;
     const cx = camera.position.x, cz = camera.position.z;
+    // (the Detail setting changed: the tufts listed again, out to its distance: core/detail.ts)
+    if (this.detailSeen !== detailChanges()) { this.detailSeen = detailChanges(); this.needRefill = true; }
     if (this.needRefill || (cx - this.lastX) ** 2 + (cz - this.lastZ) ** 2 > REFILL_M * REFILL_M) this.refill(cx, cz);
     // growing lawns: a slice of their cells redrawn a frame, round the lawns in turn
     let budget = GROW_REDRAW_PER_FRAME;

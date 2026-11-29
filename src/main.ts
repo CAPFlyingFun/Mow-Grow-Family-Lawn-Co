@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import './style.css';
 import { loadIsland } from './terrain/heights';
 import { loadBakedRoads } from './world/roads';
+import { detailLevel, setDetailLevel, type DetailLevel } from './core/detail';
 import { TerrainView, DEEP } from './terrain/terrainView';
 import { FlyCamera } from './camera/flyCamera';
 import { Controls } from '../vendor/gdm/src/input/controls';
@@ -91,6 +92,26 @@ const PACE_CAP_KEY = 'mg.paceCap';
 try { const saved = Number(localStorage.getItem(PACE_CAP_KEY)); if (saved >= 1 && saved <= 4) graphics.paceCap = Math.round(saved); } catch { /* (private browsing) */ }
 // (pictures sized as Settings says, before anything is loaded: GDM's textures ladder, core/textureSizes.ts)
 void setTextureCaps({ character: graphics.characterTextures, world: graphics.worldTextures });
+
+// ---- DETAIL (core/detail.ts): the pick kept on this phone (Mow & Grow's own key), and Auto ----
+const DETAIL_KEY = 'mg.detail';
+type DetailPick = DetailLevel | 'auto';
+let detailPick: DetailPick = (() => {
+  try { const v = localStorage.getItem(DETAIL_KEY); if (v === 'auto' || v === 'high' || v === 'medium' || v === 'low') return v; } catch { /* none */ }
+  return 'high'; // (as the game always was: Joshua, 2026-11-28, "above 30… if it was below 25 I would be worried")
+})();
+if (detailPick !== 'auto') setDetailLevel(detailPick);
+/** AUTO: under 30 FPS for AUTO_DOWN seconds, a level down; over 50 for AUTO_UP seconds, a level up (High at most). */
+const AUTO_DOWN = 4, AUTO_UP = 15;
+let slowFor = 0, quickFor = 0;
+function autoDetail(dt: number, fps: number): void {
+  if (detailPick !== 'auto') { slowFor = quickFor = 0; return; }
+  slowFor = fps < 30 ? slowFor + dt : 0;
+  quickFor = fps > 50 ? quickFor + dt : 0;
+  const order: DetailLevel[] = ['low', 'medium', 'high'], i = order.indexOf(detailLevel());
+  if (slowFor > AUTO_DOWN && i > 0) { setDetailLevel(order[i - 1]); slowFor = quickFor = 0; }
+  else if (quickFor > AUTO_UP && i < 2) { setDetailLevel(order[i + 1]); slowFor = quickFor = 0; }
+}
 
 // ---- the renderer, the scene, the camera ----
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true }); // (from 0.3 m to 50 km away)
@@ -438,7 +459,7 @@ async function start() {
   // THE GAME ITSELF (game/game.ts): the neighbours' lawns near the home lot, the reel mower, pay and money
   game = new Game(world, ground, { x: hx0, z: hz0 }, player, (text) => hud.showNotice(text), (label) => hud.setPrompt(label), document.getElementById('ui')!, bakedRoads);
   companion = makeCompanion(game, player, ground);
-  Object.assign((window as unknown as { mg: object }).mg, { game, player, economy: game.economy }); // (for testing in the browser's console)
+  Object.assign((window as unknown as { mg: object }).mg, { game, player, economy: game.economy, setDetailLevel }); // (for testing in the browser's console)
 
   // ---- ⚙ SETTINGS: GDM'S OWN PANEL, FITTED TO THIS GAME (ui/settingsFit.ts), with our own rows in it ----
   const panel = document.querySelector<HTMLElement>('#ui .gd-settings')!;
@@ -453,6 +474,13 @@ async function start() {
   fitted.world.note('Roads: © OpenStreetMap contributors (openstreetmap.org/copyright), once the roads are fetched; a stand-in highway until then.');
   // THE BUSINESS'S CLOCK (game/core/clock.ts; GAME_DESIGN.md 6): how fast the working day runs
   const g = game;
+  // DETAIL (core/detail.ts; Joshua, 2026-11-28: a global LOD, "don't change screen sharpness, only everything else")
+  fitted.world.choice('Detail', [['🤖 Auto', 'auto'], ['High', 'high'], ['Medium', 'medium'], ['Low', 'low']] as const, detailPick, (d) => {
+    detailPick = d;
+    try { localStorage.setItem(DETAIL_KEY, d); } catch { /* kept until the page closes */ }
+    if (d !== 'auto') setDetailLevel(d);
+  });
+  fitted.world.note('How far out the world is drawn in full detail: grass tufts 45 / 30 / 20 m, plants 60 / 40 / 25 m, roads 450 / 300 / 200 m, houses 120 / 90 / 60 m (High / Medium / Low). Auto steps down when the frame rate stays under 30 and back up when there is room. The screen stays as sharp at every level.');
   fitted.world.choice('Game clock', [['⏩ Fast (24-min day)', 'fast'], ['☕ Relaxed (1-hour day)', 'relaxed'], ['🌺 Real Hawaiʻi time', 'real']] as const,
     g.economy.clock.mode, (m) => g.economy.setClockMode(m));
   fitted.world.note('How fast the business day runs: lawns grow and fall due by it, a week to need mowing again. Real follows the time in Hawaiʻi. Away from the game, time runs on (up to 8 hours of it). The body (hunger, sleep) keeps its own Game speed, below.');
@@ -565,6 +593,7 @@ async function start() {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
+    autoDetail(dt, fps);
     elapsed += dt;
     resize(); // (cheap: does nothing unless the screen's size changed)
     // 1. WHAT THE PLAYER DID (GDM's Controls: the MOVE stick or keys, the drag, the pinch or wheel, the camera stick)
@@ -655,7 +684,7 @@ async function start() {
         `x ${fly.pos.x.toFixed(0)}  z ${fly.pos.z.toFixed(0)}  · ` +
         (flying ? `🎥 ${fly.speed} m/s${fly.walk ? ' · walking' : ''}\n` : `playing ${player.who === 'kimberly' ? 'Kimberly' : 'Mark'}${player.paceName ? ` · ${player.paceName}` : ''}\n`) +
         `ground ${g.toFixed(1)} m · eyes ${(fly.pos.y - g).toFixed(1)} m up · ${heights.layerAt(fly.pos.x, fly.pos.z)}\n` +
-        `${(r.triangles / 1e6).toFixed(2)}M triangles · ${r.calls} draws${terrain.waiting ? ` · building ${terrain.waiting}` : ''}\n` +
+        `${(r.triangles / 1e6).toFixed(2)}M triangles · ${r.calls} draws · detail ${detailLevel()}${detailPick === 'auto' ? ' (auto)' : ''}${terrain.waiting ? ` · building ${terrain.waiting}` : ''}\n` +
         couple.status() + (savedLine() ? `\n${savedLine()}` : ''));
     }
   });
