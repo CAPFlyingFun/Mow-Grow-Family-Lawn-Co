@@ -1,0 +1,64 @@
+/* ============================================================================
+   bag.css -- the 🎒 button and the bag's panel (bagUi.ts), in GDM's look.
+
+   The button: GDM's round HUD button (this game's `.mg-btn`, game/ui/economy.css, from GDM's hud.css `.gd-button`),
+   at the top right beside the 📱 (Edit controls moves it). The panel: GDM's fridge panel's look (its ui/foodPanel.css,
+   commit c34921a, copied as world/home/foodPanel.css): navy glass, a teal line, a gold title, tiles with a big emoji.
+   ============================================================================ */
+.gd-hud .mg-bag-btn {
+  position: absolute; top: calc(var(--safe-top) + 12px); right: calc(var(--safe-right) + 168px);
+  width: 44px; height: 44px; padding: 0; font-size: 20px;
+}
+.gd-hud .mg-bag {
+  position: absolute;
+  right: calc(var(--safe-right) + 12px);
+  top: calc(var(--safe-top) + 64px);
+  width: min(340px, calc(100% - 300px));
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  box-sizing: border-box;
+  padding: 10px 12px 8px;
+  border: 1px solid rgba(94, 232, 200, 0.55);
+  border-radius: 14px;
+  background: rgba(4, 6, 13, 0.92);
+  color: #eaf2ff;
+  font-size: 13px;
+  z-index: 30;
+  pointer-events: auto;
+}
+.gd-hud .mg-bag[hidden] { display: none; }
+.gd-hud .mg-bag-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.gd-hud .mg-bag-title { font-weight: 700; font-size: 15px; letter-spacing: 0.06em; color: #ffd56b; }
+.gd-hud .mg-bag-close {
+  margin-left: auto;
+  border: 1px solid rgba(94, 232, 200, 0.45);
+  border-radius: 8px;
+  background: rgba(16, 26, 46, 0.72);
+  color: #eaf2ff;
+  font: inherit;
+  font-weight: 700;
+  padding: 4px 10px;
+}
+.gd-hud .mg-bag-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.gd-hud .mg-bag-tile {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 54px;
+  padding: 6px 7px;
+  border: 1px solid rgba(94, 232, 200, 0.35);
+  border-radius: 10px;
+  background: rgba(16, 26, 46, 0.72);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.gd-hud .mg-bag-tile:active { border-color: #ffd56b; }
+.gd-hud .mg-bag-pic { font-size: 28px; line-height: 1; }
+.gd-hud .mg-bag-words { display: flex; flex-direction: column; min-width: 0; }
+.gd-hud .mg-bag-name { font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gd-hud .mg-bag-left { font-size: 11px; color: #5ee8c8; }
+.gd-hud .mg-bag-empty { grid-column: 1 / -1; color: #9fb0cc; text-align: center; padding: 10px 0; }
+.gd-hud .mg-bag-note { margin-top: 7px; font-size: 11px; color: #9fb0cc; text-align: center; }

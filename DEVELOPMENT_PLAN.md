@@ -100,6 +100,16 @@ Each has: what it owns, what it builds, what it reuses, and "done when". Order i
   couple's own house near the water.
 - **15–25 properties** in the starting area first (decided 2026-11-27), more once the game works well.
 - *Done when*: a street of real-looking homes with yards, each one a customer the jobs system can book.
+- **Status (2026-11-28, `stream/house`, the home stream)**: Joshua, "what about going in the house to eat and explore,
+  I wasn't able to walk up or down the stairs… a personal inventory with a house key 🔑". Built and self-tested, not yet
+  wired in (the integrator wires it: `src/world/home/wire.ts` `wireHome`, one call from game.ts). PORCHES, DECKS, STEPS
+  (a smooth ramp), LANAIS AND CARPORTS are walked on (`world/lots/floors.ts`, the player's `floorAt`), their railings
+  and the steps' sides stop you (`yards.ts` `rails`, `streetWalls.ts`). THE HOME (`src/world/home/`, GDM's home system
+  copied and adapted: SOURCES.md) has our bedroom, the nursery 👶, a bathroom, the kitchen, the living room, the entry
+  and the hall inside D's house body; its front door (GDM's door) opens at OPEN DOOR with the house key and locks itself
+  behind you; FRIDGE / PANTRY (GDM's food panel), DRINK WATER, USE TOILET, SHOWER, SIT DOWN, LIE DOWN, GET UP; the roof
+  fades while the camera is inside. THE BAGS 🎒 (`src/game/inventory/`): each of them's own, a house key in each, saved.
+  `src/world/home/selftest.ts` (77 checks). For the mind (F): `home.spots()` and `home.life.start(who, objectId, slotId)`.
 
 ### E. Landscaping & grass — `src/world/flora/`, `src/game/lawn*`
 - **GDM's island flora copied over** (trees, palms, shrubs, its ground textures), placed on the lots and round town.

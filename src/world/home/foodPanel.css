@@ -1,0 +1,66 @@
+/* ============================================================================
+   foodPanel.css (COPIED from GDM `Game/src/ui/foodPanel.css`, commit c34921a; its classes renamed gd-food -> mg-food,
+   and inside .gd-hud so Edit controls can move it) -- the fridge's and the pantry's panel (foodPanel.ts): in the middle of the screen, above the
+   controls, three tiles across on a phone on its side (932 x 430: at four, "Cheese stick" and "Small meal · 400 mL" were
+   cut short), its own scroll if it ever runs past the screen.
+   The HUD's own colours: navy, teal lines, gold for the tab showing.
+   ============================================================================ */
+.gd-hud .mg-food {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 54px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 300px));
+  max-height: calc(100% - 120px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  box-sizing: border-box;
+  padding: 10px 12px 8px;
+  border: 1px solid rgba(94, 232, 200, 0.55);
+  border-radius: 14px;
+  background: rgba(4, 6, 13, 0.92);
+  color: #eaf2ff;
+  font-size: 13px;
+  z-index: 30;
+  pointer-events: auto;
+}
+.gd-hud .mg-food[hidden] { display: none; }
+.gd-hud .mg-food-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.gd-hud .mg-food-title { font-weight: 700; font-size: 15px; letter-spacing: 0.06em; color: #ffd56b; }
+.gd-hud .mg-food-tabs { display: flex; gap: 6px; flex: 1; justify-content: center; }
+.gd-hud .mg-food-tabs[hidden] { display: none; }
+.gd-hud .mg-food-tab, .gd-hud .mg-food-close {
+  border: 1px solid rgba(94, 232, 200, 0.45);
+  border-radius: 8px;
+  background: rgba(16, 26, 46, 0.72);
+  color: #b9c6dd;
+  font: inherit;
+  font-weight: 700;
+  padding: 4px 12px;
+}
+.gd-hud .mg-food-tab.is-on { border-color: #ffd56b; color: #ffd56b; }
+.gd-hud .mg-food-close { margin-left: auto; padding: 4px 10px; color: #eaf2ff; }
+.gd-hud .mg-food-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.gd-hud .mg-food-tile {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 58px;
+  padding: 6px 7px;
+  border: 1px solid rgba(94, 232, 200, 0.35);
+  border-radius: 10px;
+  background: rgba(16, 26, 46, 0.72);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.gd-hud .mg-food-tile:active { border-color: #ffd56b; }
+.gd-hud .mg-food-tile.is-out { opacity: 0.38; }
+.gd-hud .mg-food-pic { font-size: 28px; line-height: 1; }
+.gd-hud .mg-food-words { display: flex; flex-direction: column; min-width: 0; }
+.gd-hud .mg-food-name { font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gd-hud .mg-food-size, .gd-hud .mg-food-left { font-size: 11px; color: #9fb0cc; white-space: nowrap; }
+.gd-hud .mg-food-left { color: #5ee8c8; }
+.gd-hud .mg-food-tile.is-out .gd-hud .mg-food-left { color: #9fb0cc; }
+.gd-hud .mg-food-note { margin-top: 7px; font-size: 11px; color: #9fb0cc; text-align: center; }

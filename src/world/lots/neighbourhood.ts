@@ -31,7 +31,7 @@ import { buildHouse } from './houses';
 import { HOME_LOT, planNeighbourhood, type NeighbourhoodPlan } from './plan';
 import { buildStreet } from './streetMesh';
 import type { LotDetail } from './yards';
-import { lotToWorld } from './street';
+import { houseLevel, type HouseLevel } from './floors';
 
 /** Level-of-detail distances (metres from the camera). */
 const NEAR = 120, FAR = 140, SMALL_THINGS = 450, GONE = 3500;
@@ -49,6 +49,13 @@ export interface Neighbourhood extends LotProvider {
   readonly stats: { readonly drawCalls: number; readonly nearTriangles: number; readonly farTriangles: number };
   /** The debug view: each lawn's outline as a thin line loop (green), its holes (orange). Off to begin with. */
   showOutlines(on: boolean): void;
+  /**
+   * THE COUPLE'S HOME'S ROOF, its own mesh (v0.11, the home stream): world/home fades it away while the camera is inside
+   * (it is a child of the home's near house mesh, so it is drawn only with it). Null if the street has no home.
+   */
+  readonly homeRoof: THREE.Mesh | null;
+  /** Each house's ground and floor height (floors.ts `houseLevel`), by lot id: what it is drawn on. */
+  readonly levels: ReadonlyMap<string, HouseLevel>;
 }
 
 /**
@@ -89,24 +96,33 @@ export function createNeighbourhood(ground: (x: number, z: number) => number, se
   // ---- the houses, near and far ----
   interface HouseLod { near: THREE.Mesh; far: THREE.Mesh; x: number; z: number; isNear: boolean }
   const houses: HouseLod[] = [];
+  const levels = new Map<string, HouseLevel>();
+  let homeRoof: THREE.Mesh | null = null;
   for (const lot of lots) {
     const spec = lot.house;
     if (!spec) continue;
     const f = lot.frame;
-    // the ground under it: its lowest and highest, read at its corners and middle (body and porch)
-    let low = Infinity, high = -Infinity;
-    const boxes = [spec.body, spec.porch, spec.lanai, spec.carport].filter((b) => b !== null);
-    for (const b of boxes) for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) {
-      const [x, z] = lotToWorld(f, (b.x0 + (b.x1 - b.x0) * u) * lot.ds, b.z0 + (b.z1 - b.z0) * v);
-      const g = ground(x, z);
-      low = Math.min(low, g); high = Math.max(high, g);
-    }
+    // the ground under it: its lowest and highest, read at its corners and middle (body and porch: floors.ts)
+    const level = houseLevel(lot, ground)!;
+    levels.set(lot.id, level);
+    const { low, high } = level;
     const near = new Mesher().frame(0, 0, f.yaw, lot.ds), far = new Mesher().frame(0, 0, f.yaw, lot.ds);
-    buildHouse(near, far, spec, low, high);
-    nearTris += near.triangles; farTris += far.triangles;
+    // (the couple's home is hollow: its roof its own mesh, so world/home can fade it while the camera is inside)
+    const roof = lot.hollow ? new Mesher().frame(0, 0, f.yaw, lot.ds) : null;
+    buildHouse(near, far, spec, low, high, roof);
+    nearTris += near.triangles + (roof?.triangles ?? 0); farTris += far.triangles;
     const n = add(near.geometry(), solidMat, `house-${lot.id}`, f.cx - ox, f.cz - oz);
     const fm = add(far.geometry(), solidMat, `house-${lot.id}-far`, f.cx - ox, f.cz - oz);
     if (n && fm) { fm.visible = false; houses.push({ near: n, far: fm, x: f.cx, z: f.cz, isNear: true }); }
+    const rg = roof?.geometry();
+    if (n && rg) {
+      // (its own material, so it can fade without fading the rest of the street)
+      homeRoof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true }));
+      homeRoof.name = `house-${lot.id}-roof`;
+      homeRoof.matrixAutoUpdate = false;
+      homeRoof.updateMatrix();
+      n.add(homeRoof);
+    }
   }
 
   // ---- the debug view: the lawns' outlines as line loops ----
@@ -135,9 +151,9 @@ export function createNeighbourhood(ground: (x: number, z: number) => number, se
   const [mx, mz] = mid;
 
   return {
-    lots, group, problems, home: plan.home,
+    lots, group, problems, home: plan.home, homeRoof, levels,
     centreLine: street.centre,
-    stats: { drawCalls: 2 + houses.length, nearTriangles: nearTris, farTriangles: farTris },
+    stats: { drawCalls: 2 + houses.length + (homeRoof ? 1 : 0), nearTriangles: nearTris, farTriangles: farTris },
     update(camera: THREE.Camera): void {
       const cx = camera.position.x, cz = camera.position.z;
       const far = Math.hypot(cx - mx, cz - mz);

@@ -112,11 +112,29 @@ export interface LotDetail extends Lot {
    */
   readonly keepClear: readonly Pts[];
   /**
-   * WHAT NOBODY WALKS THROUGH, AS WHOLE SHAPES (world, closed quads; v0.10.8): the house's body, porch, lanai and
-   * carport. Joshua's iPhone, 2026-11-28: Kimberly "stuck in the house now, and walked through the garage": only the
-   * body's walls were circles, so the porch deck, the lanai and the carport could be walked into.
+   * WHAT NOBODY WALKS THROUGH, AS WHOLE SHAPES (world, closed quads; v0.10.8): the house's body (and the carport's
+   * storage closet). Joshua's iPhone, 2026-11-28: Kimberly "stuck in the house now, and walked through the garage".
+   * (v0.10.8 made the porch, lanai and carport solid too, only because nobody could stand on them yet; since v0.11 they
+   * are walked on: world/lots/floors.ts gives their floor heights, `rails` their railings. The couple's own home has
+   * no solid body at all: it is `hollow`.)
    */
   readonly solids: readonly Pts[];
+  /**
+   * WHAT STOPS SOMEONE WALKING, AS CIRCLES (v0.11, the home stream; Joshua, 2026-11-28: "I wasn't able to walk up or
+   * down the stairs and access the house"): `obstacles` less the circles round the porch, the deck and the lanai (they
+   * are walked on now: their rails stop you instead, `rails`), and, for the couple's own home (`hollow`), less the
+   * circles round its body too (its walls, with the front door in them, are the home's own: world/home). Mowers still
+   * keep off all of `obstacles`.
+   */
+  readonly walkObstacles: ReadonlyArray<{ readonly x: number; readonly z: number; readonly r: number }>;
+  /**
+   * RAILS (world, end to end; v0.11): the porch's and deck's railings (broken where the steps come up) and the steps'
+   * sides, so the porch is reached only up its steps, and the steps only from their foot (stepped onto from the side
+   * halfway up, the floor would jump under you).
+   */
+  readonly rails: ReadonlyArray<{ readonly a: P2; readonly b: P2 }>;
+  /** The couple's own home: its body is hollow, with rooms inside (world/home): no solid body, no body circles. */
+  readonly hollow: boolean;
 }
 
 /** What a lot is to be (from neighbourhood.ts). */
@@ -294,7 +312,10 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
 
   // ---- what to keep off ----
   const obstacles: { x: number; z: number; r: number }[] = [];
-  const wallCircles = (b: Box) => {
+  /** (the circles walked through since v0.11: the porch's, the lanai's, and the hollow home's body's) */
+  const walkedOn = new Set<{ x: number; z: number; r: number }>();
+  const wallCircles = (b: Box, walked = false) => {
+    const from = obstacles.length;
     // (circles of 0.5 m, their middles 0.25 m in from the wall, at most 0.8 m apart: a wall a mower can't slip through)
     const x0 = b.x0 + 0.25, x1 = b.x1 - 0.25, z0 = b.z0 + 0.25, z1 = b.z1 - 0.25;
     const edge = (ax: number, az: number, bx: number, bz: number) => {
@@ -302,12 +323,14 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
       for (let i = 0; i < n; i++) { const [x, z] = W2([ax + (bx - ax) * i / n, az + (bz - az) * i / n]); obstacles.push({ x, z, r: 0.5 }); }
     };
     edge(x0, z0, x1, z0); edge(x1, z0, x1, z1); edge(x1, z1, x0, z1); edge(x0, z1, x0, z0);
+    if (walked) for (let i = from; i < obstacles.length; i++) walkedOn.add(obstacles[i]);
   };
+  const hollow = kind === 'home';
   const body: Box = spec.bodyAt ?? { x0: hx0, x1: hx1, z0: zb, z1: zf };
-  if (kind !== 'park') wallCircles(body);
+  if (kind !== 'park') wallCircles(body, hollow);
   const porch: Box | null = spec.porch > 0 && kind !== 'park' ? { x0: px0, x1: px1, z0: zf, z1: zf + spec.porch } : null;
-  if (porch) wallCircles(porch);
-  if (lanai) wallCircles(lanai);
+  if (porch) wallCircles(porch, true);
+  if (lanai) wallCircles(lanai, true);
   if (carport) for (const z of [carport.z0 + 0.3, (carport.z0 + carport.z1) / 2, carport.z1 - 0.3]) {
     const [x, y] = W2([carport.x1 - 0.2, z]); obstacles.push({ x, z: y, r: 0.2 });
   }
@@ -363,9 +386,41 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
     clearBoxes.push({ x0: doorX - land, x1: doorX + land, z0: stepsFrom, z1: stepsFrom + PAD_HOUSE + spec.steps });
   } else clearBoxes.push(body);
   if (drive) clearBoxes.push(drive);
-  const solids: Pts[] = (kind !== 'park' ? [body, porch, lanai, carport] : [body])
+  // what nobody walks through as whole shapes: the body (not the hollow home's), the carport's storage closet
+  // (houses.ts: across its back, 1.8 m deep), the park's pavilion
+  const closet: Box | null = carport ? { x0: carport.x0, x1: carport.x1 - 0.4, z0: carport.z0, z1: carport.z0 + 1.8 } : null;
+  const solids: Pts[] = (kind !== 'park' ? [hollow ? null : body, closet] : [body])
     .filter((b): b is Box => !!b)
     .map((b) => toWorld([[b.x0, b.z0], [b.x1, b.z0], [b.x1, b.z1], [b.x0, b.z1]]));
+  // THE RAILS (v0.11): where houses.ts draws railings and the steps' sides (lot metres first, then the world)
+  const railsLocal: Array<[P2, P2]> = [];
+  const STEP_HALF = 0.85, RAIL_GAP = 0.9;
+  if (porch && kind !== 'church') {
+    // (houses.ts porch(): the front railing at p.z1 - 0.07 broken RAIL_GAP either side of the door, the sides at
+    //  p.x0 + 0.07 and p.x1 - 0.07; the steps STEP_HALF either side of the door, spec.steps out from the porch's front)
+    const zr = porch.z1 - 0.07;
+    if (doorX - RAIL_GAP > porch.x0 + 0.3) railsLocal.push([[porch.x0 + 0.1, zr], [doorX - RAIL_GAP, zr]]);
+    if (doorX + RAIL_GAP < porch.x1 - 0.3) railsLocal.push([[doorX + RAIL_GAP, zr], [porch.x1 - 0.1, zr]]);
+    railsLocal.push([[porch.x0 + 0.07, porch.z0], [porch.x0 + 0.07, zr]], [[porch.x1 - 0.07, porch.z0], [porch.x1 - 0.07, zr]]);
+    for (const sx of [-1, 1]) railsLocal.push([[doorX + sx * STEP_HALF, porch.z1], [doorX + sx * STEP_HALF, porch.z1 + spec.steps]]);
+  } else if (porch && kind === 'church') {
+    // (the church's "porch" is its broad front steps, the porch's width: their two sides)
+    for (const x of [porch.x0, porch.x1]) railsLocal.push([[x, porch.z0], [x, porch.z1 + 0.15]]);
+  } else if (kind === 'family') {
+    // (a family home's door steps, off its slab: houses.ts steps doorX +- 0.9, spec.steps out)
+    for (const sx of [-1, 1]) railsLocal.push([[doorX + sx * 0.9, body.z1], [doorX + sx * 0.9, body.z1 + spec.steps]]);
+  }
+  const rails = railsLocal.map(([a, b]) => ({ a: W2(a) as P2, b: W2(b) as P2 }));
+  // what stops someone walking, as circles: all but those walked on now, and the lanai's posts (houses.ts postsRound,
+  // its back edge every 2.6 m or less, 0.14 m posts)
+  const walkObstacles = obstacles.filter((o) => !walkedOn.has(o));
+  if (lanai) {
+    const n = Math.max(1, Math.ceil((lanai.x1 - lanai.x0 - 0.14) / 2.6));
+    for (let i = 0; i <= n; i++) {
+      const [x, z] = W2([lanai.x0 + 0.07 + ((lanai.x1 - lanai.x0 - 0.14) * i) / n, lanai.z0 + 0.07]);
+      walkObstacles.push({ x, z, r: 0.1 });
+    }
+  }
   const keepClear: Pts[] = clearBoxes.map((b) => {
     const x0 = b.x0 - KEEP_CLEAR, x1 = b.x1 + KEEP_CLEAR, z0 = b.z0 - KEEP_CLEAR, z1 = b.z1 + KEEP_CLEAR;
     return toWorld([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
@@ -383,7 +438,7 @@ export function layoutYard(order: YardOrder, rng: Rng): LotDetail {
     lawns, lawnArea, obstacles, trees: treeSpots,
     frame: f, ds, house, drive,
     soil: [...soilLocal, ...bedLocal].map(toWorld), mulch: mulchLocal.map(toWorld), stones: stonesLocal.map(toWorld),
-    plants, fences, mailbox, problems, keepClear, solids,
+    plants, fences, mailbox, problems, keepClear, solids, walkObstacles, rails, hollow,
   };
 }
 
@@ -444,7 +499,7 @@ function dedupe(r: Pts): void {
 }
 
 /** A world spot in a lot's own metres (driveway-on-+x layout). */
-function worldToLot(f: LotFrame, ds: 1 | -1, x: number, z: number): [number, number] {
+export function worldToLot(f: LotFrame, ds: 1 | -1, x: number, z: number): [number, number] {
   const dx = x - f.cx, dz = z - f.cz, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
   return [(dx * c - dz * s) * ds, dx * s + dz * c];
 }

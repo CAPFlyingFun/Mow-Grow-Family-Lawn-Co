@@ -116,6 +116,9 @@ interface Kit {
    * .. 4 sprint), or stand (null). Read in `update` as the played one's stick is.
    */
   auto: { heading: number; pace: number } | null;
+  /** RESTING (the home: world/home/life.ts): sitting on the sofa or the toilet, or lying asleep in bed; their vitals
+   *  recover as GDM's do seated or asleep (heroineVitals.ts `seated`, `asleep`). Null: up and about. */
+  rest: 'seated' | 'asleep' | null;
 }
 
 export class Player {
@@ -124,6 +127,12 @@ export class Player {
    * houses, fences, hedges, trees and mailboxes D lists in each lot's `obstacles`).
    */
   walls: Walls = OPEN_GROUND;
+  /**
+   * WHAT THEY STAND ON THAT IS NOT THE GROUND (v0.11, the home stream; Joshua, 2026-11-28: "I wasn't able to walk up or
+   * down the stairs and access the house"): the floor's height at a spot (a porch, its steps as a smooth ramp, a lanai,
+   * the floor inside the home: world/lots/floors.ts and world/home), or null for the ground. Null: the ground everywhere.
+   */
+  floorAt: ((x: number, z: number) => number | null) | null = null;
   readonly rig = new CameraRig();
   private kits: Partial<Record<Who, Kit>> = {};
   /** Who is played now. */
@@ -157,7 +166,8 @@ export class Player {
   private training: Training = { ...TRAINING };
 
   constructor(private readonly ground: (x: number, z: number) => number) {
-    this.rig.groundAt = ground;
+    // (the camera kept above the floor too: on the porch or inside, not just above the ground under the house)
+    this.rig.groundAt = (x, z) => this.standY(x, z);
     // THE DRONE flies anywhere near them (GDM keeps it within 70 m of the map's middle, its dome city: here the middle
     // of the island is 22 km away, so it was pulled under the ground there: Joshua, 2026-11-28, "underground, lol")
     this.rig.droneLimit = Infinity;
@@ -182,7 +192,7 @@ export class Player {
     this.kits[who] = {
       body, pace: new Pace(), motion, turn, turnInput: { view: 'third', look: null, move: null, hold: null, grip: false },
       vitals, limits: NO_LIMITS, windedWeight: 0, wetFor: Infinity, breath: null, load: null, held: null, heldEffort: 0, eating: { food: 0, water: 0, seconds: 0 },
-      squatLeft: 0, squatBowels: false, auto: null,
+      squatLeft: 0, squatBowels: false, auto: null, rest: null,
     };
     if (who === this.who) this.rig.faceAtOnce(yaw);
   }
@@ -314,6 +324,21 @@ export class Player {
     k.body.setYaw(pose.yaw);
   }
 
+  /** The height they stand at, at (x, z): the floor there (`floorAt`) if there is one, else the ground (v0.11). */
+  standY(x: number, z: number): number {
+    const f = this.floorAt?.(x, z);
+    return f === null || f === undefined ? this.ground(x, z) : f;
+  }
+
+  /** RESTING (the home, v0.11): seated or asleep (their vitals recover so), or up and about (null). */
+  setRest(who: Who, rest: 'seated' | 'asleep' | null): void {
+    const k = this.kits[who];
+    if (k) k.rest = rest;
+  }
+
+  /** One of them's vitals (the home's toilet empties them through it: `bathroomVisit`, `relieve`; v0.11). */
+  vitalsOf(who: Who): HeroineVitals | null { return this.kits[who]?.vitals ?? null; }
+
   /** Kimberly's week now (0 not pregnant), for what she may still do (game/mower.ts `pregnantUntilWeek`). */
   get kimberlyWeek(): number { return this.kits.kimberly?.vitals.weeksPregnant ?? 0; }
 
@@ -435,7 +460,7 @@ export class Player {
       if (k.held) k.turn.reset(k.held.yaw); // (riding: facing the way the machine faces)
       if (played && rig.mode === 'first') k.turn.headPitch = rig.pitch;
       if (k.held) { k.motion.x = k.held.x; k.motion.z = k.held.z; }
-      const y = k.held ? k.held.y : this.ground(k.motion.x, k.motion.z);
+      const y = k.held ? k.held.y : this.standY(k.motion.x, k.motion.z);
       k.body.setPosition(k.motion.x, k.motion.z, y);
       k.body.setYaw(k.body.setFacing || !(played && rig.mode === 'first') ? k.turn.base : k.turn.head);
       k.body.setWalk(k.motion.speed);
@@ -447,7 +472,7 @@ export class Player {
       // (their work: pushing a mower takes more out of them than walking does, as if they went that much faster)
       // (riding: as hard as a slow walk times the machine's effort)
       const work = k.held ? RIDE_WORK * k.heldEffort : k.motion.speed * (k.load ? k.load.effort : 1);
-      k.vitals.step(dt, { speed: work, firing: false, ground: { x: k.motion.x, z: k.motion.z, y }, waterDepth, wet });
+      k.vitals.step(dt, { speed: work, firing: false, ground: { x: k.motion.x, z: k.motion.z, y }, waterDepth, wet, seated: k.rest !== null, asleep: k.rest === 'asleep' });
       // (what they are eating or drinking goes in a little each frame, evenly over its seconds: GDM main.ts)
       const e = k.eating;
       if (e.seconds > 0) {

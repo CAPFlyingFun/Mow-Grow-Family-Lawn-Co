@@ -6,10 +6,25 @@
 // one ends at its edge instead, so they slide round a trunk or along a wall rather than stopping dead.
 //
 // Cheap on the phone: the circles are kept in a grid of 4 m cells, so a step only looks at the few cells round it.
+//
+// v0.11 (the home stream; Joshua, 2026-11-28: "I wasn't able to walk up or down the stairs and access the house"):
+// porches, decks, steps, lanais and carports are WALKED ON now (world/lots/floors.ts gives their floor heights), so
+// they are no longer whole solids: D's `walkObstacles` (its circles less the porch's and lanai's) and `solids` (the
+// house's body only, and a carport's closet) stop the couple, and D's `rails` (the porch's railings, broken where the
+// steps come up, and the steps' sides) keep them on the steps. The couple's own home has no solid body: its walls and
+// its front door are the home's own (world/home: `then`, below, chains them on after these).
 // ============================================================================
 import type { Walls } from '../../vendor/gdm/src/input/playerMotion';
 import type { GroundPoint } from '../../vendor/gdm/src/world/collision';
 import type { Lot } from './contracts';
+
+/** What of a lot this needs (D's LotDetail has all of it; a plain contract Lot falls back to its obstacles and solids). */
+type WalledLot = Lot & {
+  readonly walkObstacles?: Lot['obstacles'];
+  readonly rails?: ReadonlyArray<{ readonly a: readonly [number, number]; readonly b: readonly [number, number] }>;
+};
+/** How thick a rail is, half of it (metres): a body stops BODY plus this from its line. */
+const RAIL_HALF = 0.04;
 
 /** How wide a person is (metres, round their middle): they stop this far from a wall's circle. */
 const BODY = 0.3;
@@ -21,8 +36,13 @@ export class StreetWalls implements Walls {
   /** The house's body, porch, lanai and carport as whole shapes (D's `solids`), each with its edges' outward normals. */
   private readonly solids: { pts: ReadonlyArray<readonly [number, number]>; n: [number, number][]; x0: number; x1: number; z0: number; z1: number }[] = [];
 
-  constructor(lots: readonly Lot[]) {
-    for (const lot of lots) for (const o of lot.obstacles) {
+  /** The rails (D's `rails`), each filed in every cell it passes near. */
+  private readonly railCells = new Map<string, { ax: number; az: number; bx: number; bz: number }[]>();
+  /** Walls asked after these (the home's: world/home), or null. */
+  then: Walls | null = null;
+
+  constructor(lots: readonly WalledLot[]) {
+    for (const lot of lots) for (const o of lot.walkObstacles ?? lot.obstacles) {
       // (fences and hedge rows block again, v0.10.8: Joshua, 2026-11-28, "Add collision back to the fence"; what got
       //  her caught in them was her mind swinging her round the mower, which is being made a proper rig now)
       // (each circle filed in every cell its reach touches, so a step looks in one cell's list only)
@@ -33,6 +53,17 @@ export class StreetWalls implements Walls {
           let list = this.cells.get(k);
           if (!list) this.cells.set(k, (list = []));
           list.push(o);
+        }
+      }
+    }
+    for (const lot of lots) for (const r of lot.rails ?? []) {
+      const seg = { ax: r.a[0], az: r.a[1], bx: r.b[0], bz: r.b[1] }, reach = BODY + RAIL_HALF;
+      for (let cx = Math.floor((Math.min(seg.ax, seg.bx) - reach) / CELL); cx <= Math.floor((Math.max(seg.ax, seg.bx) + reach) / CELL); cx++) {
+        for (let cz = Math.floor((Math.min(seg.az, seg.bz) - reach) / CELL); cz <= Math.floor((Math.max(seg.az, seg.bz) + reach) / CELL); cz++) {
+          const k = `${cx},${cz}`;
+          let list = this.railCells.get(k);
+          if (!list) this.railCells.set(k, (list = []));
+          list.push(seg);
         }
       }
     }
@@ -65,6 +96,14 @@ export class StreetWalls implements Walls {
   }
 
   move(x: number, z: number, stepX: number, stepZ: number, out: GroundPoint): GroundPoint {
+    this.moveStreet(x, z, stepX, stepZ, out);
+    // (then the home's walls and front door, from where the step began to where the street let it go)
+    if (this.then) this.then.move(x, z, out.x - x, out.z - z, out);
+    return out;
+  }
+
+  /** The street's own: circles, solids, rails. */
+  private moveStreet(x: number, z: number, stepX: number, stepZ: number, out: GroundPoint): GroundPoint {
     let nx = x + stepX, nz = z + stepZ;
     // the house's solid parts first: out to the nearest edge, BODY clear of it (not if the step began inside: let
     // them walk out, as with the circles below)
@@ -97,7 +136,32 @@ export class StreetWalls implements Walls {
         }
       }
     }
+    // the rails (v0.11): out to RAIL_HALF + BODY from each one's line, the step's sideways part kept (they slide along
+    // it); one they already stood in where the step began lets them walk out (as the circles above)
+    const rails = this.railCells.get(`${Math.floor(nx / CELL)},${Math.floor(nz / CELL)}`);
+    if (rails) {
+      const min = BODY + RAIL_HALF;
+      for (let pass = 0; pass < 2; pass++) {
+        for (const r of rails) {
+          const near = closest(r, nx, nz), dx = nx - near[0], dz = nz - near[1], d2 = dx * dx + dz * dz;
+          if (d2 >= min * min) continue;
+          const was = closest(r, x, z), sx = x - was[0], sz = z - was[1];
+          if (sx * sx + sz * sz < min * min && d2 >= sx * sx + sz * sz - 1e-6) continue;
+          const d = Math.sqrt(d2);
+          if (d < 1e-4) { nx = x; nz = z; continue; }
+          nx = near[0] + (dx / d) * min;
+          nz = near[1] + (dz / d) * min;
+        }
+      }
+    }
     out.x = nx; out.z = nz;
     return out;
   }
+}
+
+/** The nearest point of a rail to (x, z). */
+function closest(r: { ax: number; az: number; bx: number; bz: number }, x: number, z: number): [number, number] {
+  const ex = r.bx - r.ax, ez = r.bz - r.az, len2 = ex * ex + ez * ez;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - r.ax) * ex + (z - r.az) * ez) / len2)) : 0;
+  return [r.ax + ex * t, r.az + ez * t];
 }

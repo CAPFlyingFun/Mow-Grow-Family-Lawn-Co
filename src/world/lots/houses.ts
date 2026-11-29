@@ -114,27 +114,34 @@ function frontRailing(m: Mesher, x0: number, x1: number, z: number, y: number, d
 /**
  * BUILD A HOUSE into `near` (every detail) and `far` (a box and a roof). See the top for the styles.
  */
-export function buildHouse(near: Mesher, far: Mesher, s: HouseSpec, low: number, high: number): void {
+export function buildHouse(near: Mesher, far: Mesher, s: HouseSpec, low: number, high: number, roof: Mesher | null = null): void {
   const b = s.body, fy = high + s.floor, wy = fy + s.wallH;
   const w = walls(b);
   switch (s.style) {
     case 'cottage': case 'home': {
       // ---- NEAR ----
+      // THE COUPLE'S OWN HOME IS HOLLOW (v0.11, the home stream; Joshua, 2026-11-28: "what about going in the house to
+      // eat and explore"): given a `roof` mesher, its body's walls, windows and door are left out here (world/home draws
+      // them with their rooms inside, and the front door that opens), and its roof goes into `roof`, its own mesh, so
+      // it can fade away while the camera is inside. Its posts, skirt, corner boards and porch are drawn as before.
+      const hollow = roof !== null;
       // on posts, with a dark lattice skirt set in under it (so the house reads solid, as island cottages do)
       postsRound(near, b, low - 0.3, fy - 0.2, 0.2, 2.6, POST, ['front', 'back', 'left', 'right']);
       near.box(b.x0 + 0.12, b.x1 - 0.12, low - 0.3, fy - 0.2, b.z0 + 0.12, b.z1 - 0.12, CRAWL, false, false);
       near.box(b.x0 - 0.04, b.x1 + 0.04, fy - 0.25, fy + 0.05, b.z0 - 0.04, b.z1 + 0.04, s.trim, false, false); // (the skirt board)
-      near.box(b.x0, b.x1, fy, wy, b.z0, b.z1, s.wall, false, false);
+      if (!hollow) near.box(b.x0, b.x1, fy, wy, b.z0, b.z1, s.wall, false, false);
       // corner boards
       for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) near.box(x - 0.07, x + 0.07, fy, wy, z - 0.07, z + 0.07, s.trim, false, false);
       // the steep tin gable roof, ridge along the front (side gables), as plantation houses have
-      near.gable(b.x0, b.x1, b.z0, b.z1, wy, (b.z1 - b.z0) * 0.32, 0.45, true, s.roof, s.wall, s.trim);
-      // windows: two or three across the front either side of the door, along the sides and back
-      windowRow(near, w.front, fy + 0.85, 0.85, 1.35, 2.4, s.trim, [s.doorX]);
-      windowRow(near, w.back, fy + 0.85, 0.85, 1.35, 2.6, s.trim);
-      windowRow(near, w.left, fy + 0.85, 0.85, 1.35, 2.8, s.trim);
-      windowRow(near, w.right, fy + 0.85, 0.85, 1.35, 2.8, s.trim);
-      doorOn(near, w.front, s.doorX, fy, 0.95, 2.05, s.door, s.trim);
+      (roof ?? near).gable(b.x0, b.x1, b.z0, b.z1, wy, (b.z1 - b.z0) * 0.32, 0.45, true, s.roof, s.wall, s.trim);
+      if (!hollow) {
+        // windows: two or three across the front either side of the door, along the sides and back
+        windowRow(near, w.front, fy + 0.85, 0.85, 1.35, 2.4, s.trim, [s.doorX]);
+        windowRow(near, w.back, fy + 0.85, 0.85, 1.35, 2.6, s.trim);
+        windowRow(near, w.left, fy + 0.85, 0.85, 1.35, 2.8, s.trim);
+        windowRow(near, w.right, fy + 0.85, 0.85, 1.35, 2.8, s.trim);
+        doorOn(near, w.front, s.doorX, fy, 0.95, 2.05, s.door, s.trim);
+      }
       if (s.porch) porch(near, s, b, s.porch, low, fy, wy);
       // ---- FAR ----
       far.box(b.x0, b.x1, low - 0.2, wy, b.z0, b.z1 + (s.porch ? s.porch.z1 - s.porch.z0 : 0), s.wall);
@@ -286,4 +293,11 @@ function porch(m: Mesher, s: HouseSpec, b: Box, p: Box, low: number, fy: number,
   railing(m, [p.x1 - 0.07, p.z0 + 0.1], [p.x1 - 0.07, p.z1 - 0.1], fy, s.trim);
   // (the steps down at the door: as far out as yards.ts left room for, in front of the porch)
   steps(m, s.doorX - 0.85, s.doorX + 0.85, p.z1, s.steps, fy, low, DECK);
+  // (a handrail down each side of the steps, v0.11: the steps are walked now, and yards.ts `rails` keeps you on them
+  //  between these, so you go up and down them, not over their sides)
+  for (const sx of [-1, 1]) {
+    const x = s.doorX + sx * 0.81, zb = p.z1 + s.steps;
+    m.beam([x, fy + 0.86, p.z1], [x, low + 0.86, zb - 0.04], 0.05, 0.06, s.trim);
+    m.box(x - 0.04, x + 0.04, low - 0.25, low + 0.92, zb - 0.08, zb, s.trim);
+  }
 }
