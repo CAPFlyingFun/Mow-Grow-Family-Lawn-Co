@@ -1,9 +1,11 @@
 // ============================================================================
 // mind/selftest.ts: CHECKS for the mowing planner, the mind and the companion, run on their own (no browser, no game).
-// The game never imports this file. To run it (from the repo's folder):
-//   npx esbuild src/mind/selftest.ts --bundle --platform=node --outfile=/tmp/mind-selftest.mjs --format=esm
-//   node /tmp/mind-selftest.mjs
-// It prints each check with its numbers, and stops at the first one that is wrong.
+// The game never imports this file. To run it (from the repo's folder: the real-street checks read public/terrain/,
+// and write their pictures to test-out/):
+//   npx esbuild src/mind/selftest.ts --bundle --platform=node --outfile=/tmp/mind-selftest.cjs
+//   node /tmp/mind-selftest.cjs
+// It prints each check with its numbers, and stops at the first one that is wrong. (About two minutes: the street's
+// checks plan 24 whole lots.)
 //
 // THE SIMULATED YARD: simple stand-ins for the game's parts, each as close as is cheap to the real thing:
 //   people   walk the way they are steered at GDM's paces (1.1 m/s a walk), their body turning toward where they go
@@ -20,6 +22,13 @@ import type { MindBody, MindWorld } from './world';
 import type { NeedsSnapshot } from './types';
 import { createCompanion, type CompanionLawn, type CompanionMower, type CompanionPerson, type Who } from './companion';
 import { mowerKind } from '../game/mowers/specs';
+import { HITCH, newRigState, rigStep, rigShape, OPEN } from './rig';
+import { RigSearch } from './hybridAStar';
+import { rsWays, driveWay } from './reedsShepp';
+import { levelOf, levelUpText, mownForSkill, skillFromMown } from './skill';
+import { styleFor } from './mowJob';
+import { ShapeWalls } from './walls';
+import { runYardTests } from './selftestYards';
 
 let checks = 0;
 function check(ok: boolean, what: string): void {
@@ -187,19 +196,24 @@ class SimMower implements CompanionMower {
   handleSpot(out: { x: number; z: number }): { x: number; z: number } { out.x = this.x - Math.sin(this.yaw) * 1.1; out.z = this.z - Math.cos(this.yaw) * 1.1; return out; }
 }
 
-function makeYard(opts: { turnRate: number; lawns: { id: string; outline: LawnOutline }[]; mowers: Partial<Record<Who, SimMower>>; start: Record<Who, { x: number; z: number }>; week?: number; hours?: number }) {
+function makeYard(opts: { turnRate: number; lawns: { id: string; outline: LawnOutline }[]; mowers: Partial<Record<Who, SimMower>>; start: Record<Who, { x: number; z: number }>; week?: number; hours?: number; levelUp?: (who: Who, level: number, text: string) => void }) {
   const people: Record<Who, SimPerson> = {} as Record<Who, SimPerson>;
   for (const who of ['kimberly', 'mark'] as Who[]) people[who] = { ...opts.start[who], yaw: 0, speed: 0, heading: null, pace: 1, stamina: 1, food: 0.7, water: 0.75, energy: 0.95, load: null, eatLeft: 0, eatFood: 0, eatWater: 0, seat: null, turning: 0 };
   const grids = new Map(opts.lawns.map((l) => [l.id, new Grid(l.outline)]));
   let hours = opts.hours ?? 8;
   let rests = 0, offLawn = 0, inBed = 0, mowFrames = 0;
+  // (A's jobs, simply: a lawn is done once 95 % is cut and nothing more has been cut for 3 seconds (economy/tuning.ts
+  //  doneAt, finishGraceSeconds), and stays done)
+  let simT = 0;
   const lawns: CompanionLawn[] = opts.lawns.map((l) => {
     const g = grids.get(l.id)!;
+    let lastCut = 0, done = false;
     return {
       id: l.id, lotId: l.id, outline: l.outline,
-      get cutShare() { return g.share; }, get wanted() { return g.share < 0.95; },
+      get cutShare() { return g.share; },
+      get wanted() { if (!done && g.share >= 0.95 && simT - lastCut >= 3) done = true; return !done; },
       contains: (x, z, m = 0) => insideRing(x, z, l.outline.outer) || (m > 0 && [[m, 0], [-m, 0], [0, m], [0, -m]].some(([a, b]) => insideRing(x + a, z + b, l.outline.outer))),
-      cut: (x0, z0, x1, z1, w) => g.cut(x0, z0, x1, z1, w),
+      cut: (x0, z0, x1, z1, w) => { const got = g.cut(x0, z0, x1, z1, w); if (got > 0) lastCut = simT; return got; },
     };
   });
   const person: CompanionPerson = {
@@ -215,11 +229,12 @@ function makeYard(opts: { turnRate: number; lawns: { id: string; outline: LawnOu
   };
   const companion = createCompanion({
     person, lawns: () => lawns, mowerFor: (who) => opts.mowers[who] ?? null, ground: () => 0,
-    clock: () => ({ hours }), home: { x: -15, z: -6 }, restSpots: [{ x: -3, z: -3 }],
+    clock: () => ({ hours }), home: { x: -15, z: -6 }, restSpots: [{ x: -3, z: -3 }], levelUp: opts.levelUp,
   });
   /** One frame of the simulated game (Player.update's stand-in, then the companion). */
   function step(dt: number, played: Who): void {
     hours += dt / 60; // (Fast: a 24-minute day, 60 game seconds a real second)
+    simT += dt;
     for (const who of ['kimberly', 'mark'] as Who[]) {
       const p = people[who];
       if (who !== played) {
@@ -253,8 +268,15 @@ function makeYard(opts: { turnRate: number; lawns: { id: string; outline: LawnOu
       }
     }
   }
-  return { people, grids, companion, step, stats: () => ({ rests, offLawn: mowFrames ? offLawn / mowFrames : 0, inBed: mowFrames ? inBed / mowFrames : 0 }) };
+  /** A's job for this lawn is done (95 % cut, then a pause), and its mower let go. */
+  const finishedLawn = (id: string): boolean => !lawns.find((l) => l.id === id)!.wanted && Object.values(opts.mowers).every((m) => !m || !m.pushedBy);
+  return { people, grids, companion, step, finishedLawn, stats: () => ({ rests, offLawn: mowFrames ? offLawn / mowFrames : 0, inBed: mowFrames ? inBed / mowFrames : 0 }) };
 }
+
+/** Lawns this mind has finished, any day (a long job runs over several game days: 60 game seconds a real second). */
+const lawnsDone = (m: Mind): number => { let n = 0; for (let d = 0; d < 40; d++) n += m.memory.day(d).lawns; return n; };
+/** The longest a test lawn may take (real seconds): a beginner's messy mowing, with rests, is slow (skill.ts). */
+const CAP = 3 * 3600;
 
 console.log('\n— the companion: Mark finishes a lawn by himself —');
 for (const turnRate of [4, 8]) {
@@ -263,10 +285,12 @@ for (const turnRate of [4, 8]) {
   const dt = 1 / 30;
   let t = 0;
   const grid = y.grids.get('bed-lawn')!;
-  while (t < 3600 && !(y.companion.minds.mark.memory.day(0).lawns + y.companion.minds.mark.memory.day(1).lawns > 0)) { y.step(dt, 'kimberly'); t += dt; }
+  while (t < CAP && lawnsDone(y.companion.minds.mark) === 0 && !y.finishedLawn('bed-lawn')) { y.step(dt, 'kimberly'); t += dt; }
   const s = y.stats();
   console.log(`   body turning ${turnRate}/s: done in ${(t / 60).toFixed(1)} real minutes, coverage ${(grid.share * 100).toFixed(2)} %, ${s.rests} rests, mower off the lawn ${(s.offLawn * 100).toFixed(1)} % / over a bed ${(s.inBed * 100).toFixed(1)} % of the time mowing`);
-  check(grid.share >= 0.97, `turning ${turnRate}/s: Mark finished the lawn with the bed by himself, ${(grid.share * 100).toFixed(2)} % cut (≥ 97 %)`);
+  // (done as A's jobs count it: 95 % cut and the mowing paused 3 s; the rig's own plan goes on to 99.5 %, the yard
+  //  checks show it does: selftestYards.ts)
+  check((lawnsDone(y.companion.minds.mark) > 0 || y.finishedLawn('bed-lawn')) && grid.share >= 0.95, `turning ${turnRate}/s: Mark finished the lawn with the bed by himself, ${(grid.share * 100).toFixed(2)} % cut (done at ≥ 95 %, as A's jobs count it)`);
   check(s.rests >= 1, `turning ${turnRate}/s: he stopped to rest when tired (${s.rests}x) and went back to it`);
   check(s.inBed < 0.03, `turning ${turnRate}/s: kept off the beds (${(s.inBed * 100).toFixed(1)} %)`);
   check(reel.pushedBy === '', `turning ${turnRate}/s: let go of the mower when done`);
@@ -300,10 +324,10 @@ console.log('\n— the handover: switch to Mark mid-lawn, push a bit, switch bac
   // 🔄 back to Kimberly: game.ts lets go of the mower he was pushing (as today); Mark's mind carries on
   reel.pushedBy = '';
   let t = 0;
-  while (t < 3600 && y.grids.get('rect')!.share < 0.95) { y.step(dt, 'kimberly'); t += dt; }
+  while (t < CAP && y.grids.get('rect')!.share < 0.95) { y.step(dt, 'kimberly'); t += dt; }
   for (let k = 0; k < 600 && reel.pushedBy; k++) y.step(dt, 'kimberly');
   const after = y.grids.get('rect')!.share;
-  check(after >= 0.97, `switched back: Mark took hold again and finished (${(after * 100).toFixed(2)} % cut, ${(t / 60).toFixed(1)} more minutes)`);
+  check(after >= 0.95, `switched back: Mark took hold again and finished (${(after * 100).toFixed(2)} % cut, ${(t / 60).toFixed(1)} more minutes)`);
 }
 
 console.log('\n— the done-when: you mow with Mark, switch to Kimberly, Mark finishes the lawn he started —');
@@ -333,9 +357,9 @@ console.log('\n— the done-when: you mow with Mark, switch to Kimberly, Mark fi
   // 🔄 to Kimberly: game.ts lets go of the mower Mark was pushing; his mind takes over
   reel.pushedBy = '';
   let t = 0;
-  while (t < 3600 && y.companion.minds.mark.memory.day(0).lawns + y.companion.minds.mark.memory.day(1).lawns === 0) { y.step(dt, 'kimberly'); t += dt; }
-  const plan = y.companion.plan('mark', 'rect');
-  check(!!plan && grid.share >= 0.97, `Mark finished the lawn he started (${(byHand * 100).toFixed(1)} % by hand, then ${(grid.share * 100).toFixed(2)} % by himself in ${(t / 60).toFixed(1)} min, in ${plan?.passes} stripes)`);
+  while (t < CAP && lawnsDone(y.companion.minds.mark) === 0 && !y.finishedLawn('rect')) { y.step(dt, 'kimberly'); t += dt; }
+  const job = y.companion.job('mark', 'rect');
+  check(!!job && grid.share >= 0.95 && (lawnsDone(y.companion.minds.mark) > 0 || y.finishedLawn('rect')), `Mark finished the lawn he started (${(byHand * 100).toFixed(1)} % by hand, then ${(grid.share * 100).toFixed(2)} % by himself in ${(t / 60).toFixed(1)} min, his way ${job?.stats.metres.toFixed(0)} m, ${job?.style.mode})`);
 }
 
 console.log('\n— both at once: you mow one lawn, the other mows another —');
@@ -358,7 +382,7 @@ console.log('\n— riding: Kimberly at 31 weeks on the Cloud Nine, Mark played �
   const y = makeYard({ turnRate: 6, lawns: [{ id: 'rect', outline: RECT }], mowers: { kimberly: cloud }, start: { kimberly: { x: -2, z: -6 }, mark: { x: -14, z: -6 } }, week: 31 });
   const dt = 1 / 30;
   let t = 0;
-  while (t < 3600 && y.companion.minds.kimberly.memory.day(0).lawns + y.companion.minds.kimberly.memory.day(1).lawns === 0) { y.step(dt, 'mark'); t += dt; }
+  while (t < CAP && lawnsDone(y.companion.minds.kimberly) === 0) { y.step(dt, 'mark'); t += dt; }
   const share = y.grids.get('rect')!.share;
   console.log(`   done in ${(t / 60).toFixed(1)} real minutes, ${(share * 100).toFixed(2)} % cut, off the lawn ${(y.stats().offLawn * 100).toFixed(1)} % of the time`);
   check(share >= 0.97, `Kimberly finished the lawn on the riding mower (${(share * 100).toFixed(2)} %)`);
@@ -377,5 +401,96 @@ console.log('\n— the phone budget —');
   const us = ((performance.now() - t0) / N) * 1000;
   check(us < 100, `the companion costs ${us.toFixed(1)} µs a frame on this machine (a phone is perhaps 3-5x slower: still far under 1 % of a 55 FPS frame)`);
 }
+
+// ================================================================================================ 4. the rig (v0.10.8)
+console.log('\n— the rig: Reeds-Shepp ways land exactly —');
+{
+  let worst = 0, found = 0;
+  let seed = 5;
+  const rnd = (): number => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 500; i++) {
+    const x1 = (rnd() - 0.5) * 10, z1 = (rnd() - 0.5) * 10, a1 = (rnd() - 0.5) * 6.28, a0 = (rnd() - 0.5) * 6.28;
+    for (const w of rsWays(0, 0, a0, x1, z1, a1, 1.2)) {
+      found++;
+      let ex = 0, ez = 0, ea = 0;
+      driveWay(0, 0, a0, w.pieces, 1.2, 0.1, (x, z, a) => { ex = x; ez = z; ea = a; return true; });
+      worst = Math.max(worst, Math.hypot(ex - x1, ez - z1) + Math.abs(Math.atan2(Math.sin(ea - a1), Math.cos(ea - a1))));
+    }
+  }
+  check(worst < 1e-6 && found > 1000, `${found} Reeds-Shepp ways, each ending on its goal (worst miss ${worst.toExponential(1)})`);
+}
+
+console.log('\n— the rig: hybrid A* turns at a stripe\'s end, by a fence, and goes round a house —');
+{
+  const sh = rigShape(0.45);
+  // (a stripe going +x ends with the mower at x 10; the next starts 0.41 m over, going back; a fence 1.3 m past the end)
+  const fence = new ShapeWalls({ segments: [{ ax: 11.3, az: -20, bx: 11.3, bz: 20, half: 0.1 }] });
+  const s1 = new RigSearch(fence, sh, { x: 10 - 1.1, z: 0, a: 0, d: 1, h: 0 }, { x: 10 + 1.1, z: 0.41, a: Math.PI, d: 1, h: 0 });
+  s1.run(200);
+  const back = s1.path.filter((p) => p.d < 0).length * 0.1;
+  const minD = Math.min(...s1.path.map((p) => fence.distance(p.x + Math.cos(p.a) * 1.1, p.z + Math.sin(p.a) * 1.1)));
+  check(s1.state === 'found' && minD > sh.deckR - 1e-6, `a U-turn by a fence: found in ${s1.ms.toFixed(1)} ms, ${(s1.path.length * 0.1).toFixed(1)} m (${back.toFixed(1)} m pulled back), the deck ${minD.toFixed(2)} m from the fence's middle`);
+  const house = new ShapeWalls({ polygons: [[[3, -5], [9, -5], [9, 5], [3, 5]]] });
+  const s2 = new RigSearch(house, sh, { x: 0, z: 0, a: 0, d: 1, h: 0 }, { x: 13, z: 1, a: Math.PI, d: 1, h: 0 });
+  s2.run(200);
+  const inside = s2.path.some((p) => house.distance(p.x, p.z) < 0.3 || house.distance(p.x + Math.cos(p.a) * 1.1, p.z + Math.sin(p.a) * 1.1) < 0.25);
+  check(s2.state === 'found' && !inside, `round a house to the far side, turned round: found in ${s2.ms.toFixed(1)} ms (${s2.expansions} spots tried), ${(s2.path.length * 0.1).toFixed(1)} m, never in it`);
+  // (smooth: no wobble from side to side: the heading changes no faster than the turning radius allows)
+  let worstTurn = 0;
+  for (const path of [s1.path, s2.path]) for (let i = 1; i < path.length; i++) {
+    const ds = Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+    if (ds > 0.02) worstTurn = Math.max(worstTurn, Math.abs(Math.atan2(Math.sin(path[i].a - path[i - 1].a), Math.cos(path[i].a - path[i - 1].a))) / ds);
+  }
+  check(worstTurn <= 1 / sh.turnRadius + 0.05, `every turn no tighter than the rig's ${sh.turnRadius} m (tightest ${(1 / Math.max(1e-9, worstTurn)).toFixed(2)} m)`);
+}
+
+console.log('\n— the played person\'s mower trails their turn (rigStep: the truck and trailer) —');
+{
+  const st = newRigState();
+  let x = 0, z = 0, yaw = 0, maxOff = 0, firstStep = 0;
+  const dt = 1 / 60;
+  // walk 3 m straight, then the body snaps a quarter turn right and walks on 3 m
+  for (let i = 0; i < 360; i++) {
+    if (i === 180) yaw = Math.PI / 2;
+    x += Math.sin(yaw) * 1.1 * dt; z += Math.cos(yaw) * 1.1 * dt;
+    const r = rigStep(st, x, z, yaw, dt, 1.2);
+    const off = Math.abs(Math.atan2(Math.sin(r.yaw - yaw), Math.cos(r.yaw - yaw)));
+    maxOff = Math.max(maxOff, off);
+    if (i === 180) firstStep = off;
+  }
+  const end = Math.abs(Math.atan2(Math.sin(st.myaw - yaw), Math.cos(st.myaw - yaw)));
+  check(firstStep > 0.6 && maxOff <= HITCH + 1e-9, `turned a quarter round at once, the mower swings round after (${(firstStep * 180 / Math.PI).toFixed(0)}° behind at first, never past ${(HITCH * 180 / Math.PI).toFixed(0)}°)`);
+  check(end < 0.05, `walking on, it comes straight in front again (${(end * 180 / Math.PI).toFixed(1)}° off after 3 m)`);
+  const st2 = newRigState();
+  const r0 = rigStep(st2, 0, 0, 0.3, dt);
+  check(Math.abs(r0.x - Math.sin(0.3) * 1.1) < 1e-9 && Math.abs(r0.z - Math.cos(0.3) * 1.1) < 1e-9, 'taking hold, the mower is where it always was: 1.1 m ahead the way they face');
+  void OPEN;
+}
+
+console.log('\n— the mowing skill: messy at first, neater with every lawn —');
+{
+  check(levelOf(skillFromMown(0)) === 1 && styleFor(skillFromMown(0)).mode === 'messy', 'a new game: level 1, messy (no straight lines)');
+  const lv = (m2: number) => `${levelOf(skillFromMown(m2))} (${styleFor(skillFromMown(m2)).mode})`;
+  console.log(`   mown: 500 m² → level ${lv(500)}, 2,000 → ${lv(2000)}, 4,000 → ${lv(4000)}, 8,000 → ${lv(8000)}, 15,000 → ${lv(15000)}`);
+  check(styleFor(0.5).mode === 'nearest' && styleFor(0.9).mode === 'neat' && styleFor(0.9).overlap < styleFor(0.66).overlap, 'mid: nearest grass; high: neat stripes, overlaps getting tidier');
+  check(levelUpText('Kimberly', 3) === "Kimberly's mowing is getting neater: level 3 🌱", `the notice: "${levelUpText('Kimberly', 3)}"`);
+  // (the companion: Mark just short of level 4, mowing: the level-up is told once; saved and loaded; an old save without it)
+  const reel = new SimMower(mowerKind('reel'), 2, -2, 0);
+  const ups: string[] = [];
+  const y = makeYard({ turnRate: 6, lawns: [{ id: 'rect', outline: RECT }], mowers: { mark: reel }, start: { kimberly: { x: -14, z: -6 }, mark: { x: -2, z: -4 } }, levelUp: (_w, _l, text) => ups.push(text) });
+  y.companion.load({ mownM2: { mark: mownForSkill(0.2995) } });
+  check(y.companion.skillOf('mark').level === 3, `loaded: Mark at level ${y.companion.skillOf('mark').level}`);
+  for (let t = 0; t < 600 && !ups.length; t += 1 / 30) y.step(1 / 30, 'kimberly');
+  check(ups.length === 1 && y.companion.skillOf('mark').level === 4, `mowing on, he went up a level: "${ups[0]}"`);
+  const saved = y.companion.save() as { mownM2: { mark: number } };
+  check(saved.mownM2.mark > mownForSkill(0.2995), `saved: ${saved.mownM2.mark.toFixed(0)} m² mown`);
+  y.companion.load({ minds: {}, finished: [] });
+  check(y.companion.skillOf('mark').level === 1, 'an old save (no skill in it) loads: they start at level 1');
+  y.companion.setSkillOverride('both', 9);
+  check(y.companion.skillOf('kimberly').level === 9 && y.companion.skillOf('mark').override !== null, 'Settings override: both at level 9 (for testing)');
+}
+
+console.log('\n— the rig on the real street: each pattern and skill, several lots (pictures in test-out/) —');
+runYardTests(check);
 
 console.log(`\nAll ${checks} checks passed.`);

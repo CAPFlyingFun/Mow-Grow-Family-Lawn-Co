@@ -8,6 +8,11 @@
 // way ahead of it on the path (pure pursuit, as robot lawn mowers and tractors' autosteer do), and at the stripe ends
 // it is turned on the spot onto the next stripe (`pushMove`), the way a person turns a push mower round.
 //
+// v0.10.8 (2026-11-28): A PUSHED MOWER NO LONGER USES THIS. Turning it on the spot and stepping the person round it
+// (`pushMove`, `put`) swung Kimberly across fence lines on Joshua's iPhone; pushed mowers now go as one rig with the
+// person (rig.ts, mowJob.ts). A RIDDEN one still follows the plan this way (`rideStick`); `pushMove` is kept for
+// reference and the old tests.
+//
 // ALREADY CUT: points of the path the mower (anyone's) has passed over are marked done (`markSwept`), and skipped, so
 // a lawn Mark started while you played him, or one you mowed a bit of, is finished from where it stands, not from the
 // beginning again (Joshua: "Mark finishes the lawn he started").
