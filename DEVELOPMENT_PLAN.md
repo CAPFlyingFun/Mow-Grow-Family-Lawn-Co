@@ -133,6 +133,17 @@ Each has: what it owns, what it builds, what it reuses, and "done when". Order i
   and `createCompanion` (`companion.ts`). `src/mind/selftest.ts` (run with esbuild + node, as the mowers' one) checks
   coverage ≥ 97 % on a rectangle, an L and a lawn with a bed, mow vs rest by stamina, Kimberly's weeks, and Mark
   finishing a lawn he started by himself. The integrator wires it (Player `steer`/`put`, game.ts, main.ts).
+- **The rig and the hybrid mowing path (2026-11-28, `stream/mind`, after v0.10.7)**: Kimberly got stuck in fence lines
+  and walked into the house on Joshua's iPhone; his answer, "a hybrid mowing path… it uses A*, but also the preset
+  patterns… think of it like a truck 🛻 and trailer", and "messy at first and it automatically gets better the more you
+  do it and level up". Built: the person and the push mower as one rig (`rig.ts`: never spun on the spot, a turning
+  radius, pulled back where there is no room, the person stepping out to the side along a wall: the hitch), hybrid A*
+  with Reeds-Shepp shots round the house, beds, trees and fences (`hybridAStar.ts`, `reedsShepp.ts`), the patterns as
+  runs joined by it (`mowJob.ts`: neat laps and stripes, nearest grass, messy wandering, then a sweep of what is left),
+  a mowing skill that grows with every square metre mown, saved, levels 1-10 (`skill.ts`), walking round the walls
+  (`planWalk`), and `rigStep` for the played person's mower (it trails their turn, within 50°). `selftest.ts` now
+  also mows four real lots of D's street in each pattern and at each skill: never inside a wall (person or deck),
+  ≥ 97 % of every lawn piece cut, and draws each as a top-down picture into `test-out/`.
 
 ### G. Town life — `src/world/people/` (Anthill Airways' crowd approach)
 - Neighbours walking, kids, dogs; cars and trucks on the roads; customers who come out to pay or chat; Garrett

@@ -33,6 +33,16 @@ export interface PlanOptions {
   readonly overlap?: number;
   /** Points on the path at most this far apart, metres (the contract: "a point every half metre or so"). */
   readonly step?: number;
+  /**
+   * The headland the laps must leave at the stripes' ends (metres from the lawn's edge to where a stripe ends). The
+   * rig (rig.ts, 2026-11-28) wants about 1.45 m: at a stripe's start the person stands REACH behind the mower, so the
+   * stripe must end far enough in for them to stand there clear of the fence. Left out: the old 1.2 m rule.
+   */
+  readonly headland?: number;
+  /** Each stripe moved up to this far sideways at random (metres): a less practised hand (the mowing skill). */
+  readonly jitter?: number;
+  /** The jitter's dice (the same seed, the same stripes). */
+  readonly seed?: number;
 }
 
 /** The plan, with what the companion and the tests want to know besides the contract's three numbers. */
@@ -48,6 +58,12 @@ export interface LawnPlan extends MowPlan {
   readonly metres: number;
   /** Diagonal this week. */
   readonly diagonal: boolean;
+  /**
+   * The same path as its pieces, in order, without the joins between them: each lap (closed: its first point again at
+   * its end), each lap round a hole, each stripe (its two ends). The rig planner (mowJob.ts) drives these and works
+   * out its own way from each to the next (hybridAStar.ts), round what is in the way.
+   */
+  readonly pieces: readonly (readonly XZ[])[];
 }
 
 // ---- GAME TUNING (first numbers: to watch on Joshua's phone) ----
@@ -76,7 +92,10 @@ export function planMowing(area: MowArea, o: PlanOptions): LawnPlan {
   const dir = { x: Math.cos(angle), z: Math.sin(angle) };
 
   // ---- 1. the laps round the outer edge: as many as the headland needs, fewer if the lawn is too small for them ----
-  const wantLaps = Math.min(4, Math.max(2, Math.ceil(HEADLAND / spacing)));
+  const wantLaps = o.headland !== undefined
+    ? Math.min(5, Math.max(2, Math.ceil((o.headland - w * EDGE_IN) / spacing) + 1))
+    : Math.min(4, Math.max(2, Math.ceil(HEADLAND / spacing)));
+  const pieces: Pt[][] = [];
   const laps: Pt[][] = [];
   for (let k = 0; k < wantLaps; k++) {
     const lap = offsetRing(outer, w * EDGE_IN + k * spacing);
@@ -106,6 +125,7 @@ export function planMowing(area: MowArea, o: PlanOptions): LawnPlan {
   for (const lap of laps) {
     const r = startNearest(lap, at);
     appendLoop(path, r);
+    pieces.push([...r, r[0]]);
     at = r[0];
   }
   // round each hole, nearest first (going to it round the others: `connect`)
@@ -122,6 +142,7 @@ export function planMowing(area: MowArea, o: PlanOptions): LawnPlan {
       const r = startNearest(ring, at);
       appendAll(path, connect(at, r[0], bounds, i + 1));
       appendLoop(path, r);
+      pieces.push([...r, r[0]]);
       at = r[0];
     }
   }
@@ -134,17 +155,20 @@ export function planMowing(area: MowArea, o: PlanOptions): LawnPlan {
   // (the lines evenly spaced, never wider apart than `spacing`, the last lap covering each side)
   const n = Math.max(0, Math.ceil((vMax - vMin) / spacing) - 1);
   const gap = (vMax - vMin) / (n + 1);
-  const pieces: { a: Pt; b: Pt; line: number }[] = [];
+  const bits: { a: Pt; b: Pt; line: number }[] = [];
+  let seed = (o.seed ?? 1) >>> 0 || 1;
+  const rand = (): number => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const jitter = o.jitter ?? 0;
   for (let k = 1; k <= n; k++) {
-    const v = vMin + k * gap;
+    const v = Math.min(vMax - 0.05, Math.max(vMin + 0.05, vMin + k * gap + (jitter ? (rand() * 2 - 1) * jitter : 0)));
     for (const [u0, u1] of scanline(bounds, dir, across, v)) {
       if (u1 - u0 < SHORTEST_STRIPE) continue;
-      pieces.push({ a: fromUV(u0, v, dir, across), b: fromUV(u1, v, dir, across), line: k });
+      bits.push({ a: fromUV(u0, v, dir, across), b: fromUV(u1, v, dir, across), line: k });
     }
   }
   // the pieces in order: from where the mower is, the nearest end of the nearest piece; a piece that needs a detour
   // round a hole (or out round the lawn's edge) counts DETOUR_COST more, so each side of a bed is mown in one run
-  const left = pieces.slice();
+  const left = bits.slice();
   let passes = 0;
   while (left.length) {
     let best = 0, bestD = Infinity, bestFlip = false;
@@ -161,6 +185,7 @@ export function planMowing(area: MowArea, o: PlanOptions): LawnPlan {
     const s = bestFlip ? pc.b : pc.a, e = bestFlip ? pc.a : pc.b;
     appendAll(path, connect(at, s, bounds, -1));
     path.push(s, e);
+    pieces.push([s, e]);
     at = e;
     passes++;
   }
@@ -185,7 +210,7 @@ export function planMowing(area: MowArea, o: PlanOptions): LawnPlan {
   for (let i = 1; i < fine.length; i++) metres += dist(fine[i - 1], fine[i]);
   return {
     lotId: area.lotId, path: fine, stripeYaw: Math.atan2(dir.x, dir.z), passes, cutWidth: w, stripesFrom,
-    laps: laps.length, metres, diagonal,
+    laps: laps.length, metres, diagonal, pieces,
   };
 }
 

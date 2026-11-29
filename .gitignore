@@ -2,3 +2,6 @@ node_modules
 dist
 .DS_Store
 *.log
+
+# the mind self-test's top-down pictures (src/mind/selftest.ts): made on the computer, not part of the game
+test-out/

@@ -228,16 +228,19 @@ const MOW: ActivityDef = {
     if (fit.appeal <= 0) return null;
     // the lawn: the one they started first, else the nearest one wanting it that the other is not on
     const at = c.body.position();
-    let pick: { lotId: string; started: boolean; metres: number } | null = null;
+    let pick: { lotId: string; started: boolean; metres: number; share: number } | null = null;
     for (const l of c.world.lawns(c.id)) {
       if (l.otherOnIt || l.cutShare >= 0.985) continue;
       const d = dist(at, l.at);
-      if (!pick || (l.started && !pick.started) || (l.started === pick.started && d < pick.metres)) pick = { lotId: l.lotId, started: l.started, metres: d };
+      if (!pick || (l.started && !pick.started) || (l.started === pick.started && d < pick.metres)) pick = { lotId: l.lotId, started: l.started, metres: d, share: l.cutShare };
     }
     if (!pick) return null;
     const n = c.needs, lv = c.levels;
     // (tired, it appeals less: below `restBelow` hardly at all, so the rest wins clearly; a low day's energy, less too)
-    const stam = n.stamina < lv.restBelow ? 0.3 : 1;
+    // (but nearly done, they push on and finish it first, unless they are spent: v0.10.8, a beginner's slow messy
+    //  mowing had them resting with the last few patches left, and the job paid out at 95 % meanwhile)
+    const nearlyDone = pick.started && pick.share >= 0.88 && n.stamina > 0.1;
+    const stam = n.stamina < lv.restBelow && !nearlyDone ? 0.3 : 1;
     const energy = n.energy < lv.tiredBelow ? Math.max(0.2, n.energy / lv.tiredBelow) : 1;
     // (hungry or thirsty, the work appeals less, so the meal or the drink comes first)
     const hungry = 1 - 0.6 * Math.max(foodUrgency(n.food, lv.eatBelow), waterUrgency(n.water, lv.drinkBelow));
