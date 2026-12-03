@@ -14,8 +14,8 @@
 | Settings -> Edit controls (`vendor/gdm/src/ui/layoutEditor.ts`) and the pause menu (`ui/pauseMenu.ts`, `pauseMenu.css`) | GDM `Game/src/`, commit `c07b6b0` | copied unchanged (v0.7.0) |
 | The stage, the rotate cover and its styles (`index.html` #stage, #rotate-cover; `src/style.css`) | GDM `Game/index.html` (c07b6b0) | copied; the cover's loading part shows our loading card's numbers |
 | Kimberly's breathing (`public/audio/breathing/female-*.mp3`, `female.json`) | GDM `Game/public/audio/breathing/` (Joshua's ElevenLabs files, leveled by GDM's `scripts/make_breathing.py`) | copied as-is |
-| The Character Builder's code they use (`vendor/charb/src/`) | GDM `Char_B/src/` (builder `0e66b62`, v0.9.76) | copied unchanged |
-| The builder's files the Smiths load (`public/charb/`, 18 files, 45 MB) | GDM `Char_B/public/` (builder `0e66b62`) | copied unchanged; `public/charb/FILES.json` lists them |
+| The Character Builder's code they use (`vendor/charb/src/`) | CCBS (`CAPFlyingFun/Custom-Character-Builder-System`) `src/`, commit `b1c97fe` (v0.9.92); until v0.11.3 GDM's `Char_B` copy | copied unchanged |
+| The builder's files the Smiths load (`public/charb/`, 18 files, 45 MB) | CCBS `public/`, commit `b1c97fe` (the same bytes as GDM's `Char_B/public/` they first came from) | copied unchanged; `public/charb/FILES.json` lists them |
 | Kimberly and Mark Smith (`data/characters/`) | Joshua's Character Builder export, 2026-11-27 (with her uploaded fabric picture) | `looks.json`: Kimberly at 0 % belly and 0 % milk at his word |
 | Their baked looks (`public/heroines/kimberly/`, `mark/`) | made by GDM's bake page (`Game/bake.html`, `scripts/bake_heroine.py`) on a local, unpushed copy of GDM with these two looks added, her fabric picture put in the builder's picture store first; `skinHeight.webp` by GDM's `scripts/make_skin_height.py` | re-bake after changing either look |
 

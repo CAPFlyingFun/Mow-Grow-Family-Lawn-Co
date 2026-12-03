@@ -4,10 +4,10 @@
 //
 // THE COUPLE'S BODIES (vendor/, see vendor/README.md and SOURCES.md):
 //   vendor/gdm/src    a copy of the files of Galaxy Defenders: Motherlands that make its characters' bodies
-//   vendor/charb/src  a copy of the files of GDM's Char_B (the Custom Character Builder System) that they use
+//   vendor/charb/src  a copy of the files of the Custom Character Builder System (CCBS) that they use, straight from CCBS
 // Neither is edited by hand. Two small changes are made AS THE FILES ARE BUNDLED (the files on disk stay as copied),
 // each checked, so a re-copy that no longer fits stops the build with a message instead of quietly breaking:
-//   1. the builder's code finds its models under charb/ (public/charb/, the same files as GDM's copy): the one
+//   1. the builder's code finds its models under charb/ (public/charb/, the same files as CCBS's public/): the one
 //      thing it reads to find them, `import.meta.env.BASE_URL`, gets "charb/" on the end (as GDM's own build does);
 //   2. the live body (liveBody.ts) hands out its hidden builder room as `builderRoom`, and the room (builderRoom.ts)
 //      its control panel as `builderUi`, so Kimberly's milk can be set as her belly changes (characters/couple.ts).
@@ -233,6 +233,9 @@ export default defineConfig({
     __RELAY_URL__: JSON.stringify(''),
     __PUBLIC_REV__: JSON.stringify({}),
     __PUBLIC_SIZE__: JSON.stringify({}),
+    // (not CCBS's work preview: the room acts as on its real site. Its code checks for this one being set, so leaving it
+    // out would work too; said here so nothing is left to a guess)
+    __CCBS_PREVIEW__: JSON.stringify(false),
   },
   worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 4000 },

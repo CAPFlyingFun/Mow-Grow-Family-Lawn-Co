@@ -1,5 +1,5 @@
 {
- "about": "The Character Builder files the Smiths load, copied unchanged from GDM Char_B/public (builder 0e66b62, v0.9.76). Found by loading both in the game and listing every file asked for under charb/. If the game asks for a file not here, add it.",
+ "about": "The Character Builder files the Smiths load, copied unchanged from CCBS (CAPFlyingFun/Custom-Character-Builder-System) public/, commit b1c97fe (v0.9.92). Found by loading both in the game and listing every file asked for under charb/. If the game asks for a file not here, add it from CCBS.",
  "files": [
   "fabrics/athletic-plain.jpg",
   "fabrics/jersey-plain.jpg",
